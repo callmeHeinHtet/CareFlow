@@ -2,8 +2,10 @@ import { redirect } from "next/navigation";
 import { auth } from "../../auth";
 import { AuthFrame } from "../../components/auth/auth-frame";
 import { EnrollmentForm } from "./enrollment-form";
+import { localDemoOrigin } from "../../server/auth/local-demo";
 
 export default async function EnrollMfaPage() {
+  if (localDemoOrigin()) redirect("/sign-in");
   const session = await auth();
   if (!session?.user) redirect("/sign-in");
   if (session.user.mfaEnrolled && session.user.mfaVerified) redirect("/");

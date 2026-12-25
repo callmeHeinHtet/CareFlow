@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { AccountStatus, EmploymentStatus } from "../../generated/prisma/client";
 import { getDb } from "../db/client";
+import { demoTokenPrefix } from "./local-demo";
 
 const SESSION_COOKIE_NAMES = ["__Secure-authjs.session-token", "authjs.session-token"];
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
@@ -39,7 +40,8 @@ export function isSameOriginRequest(request: NextRequest): boolean {
 
 export async function getActiveSessionContext(request: NextRequest, now = new Date()) {
   const sessionToken = readSessionToken(request);
-  if (!sessionToken) return null;
+  // Preview sessions must never enroll or change the staff member's authenticator.
+  if (!sessionToken || sessionToken.startsWith(demoTokenPrefix)) return null;
 
   const session = await getDb().session.findUnique({
     where: { sessionToken },

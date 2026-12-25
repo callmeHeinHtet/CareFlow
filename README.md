@@ -34,6 +34,8 @@ Open:
 
 The first sign-in sends a single-use link to Mailpit, then requires TOTP authenticator enrollment. Recovery codes are displayed once. To stop PostgreSQL and Mailpit without deleting data, run `npm run services:stop`.
 
+For a one-click local preview, point `DATABASE_URL` at a separate seeded `careflow_preview` database on `127.0.0.1`. Set `CAREFLOW_LOCAL_DEMO=1` and `AUTH_URL=http://localhost:3101` for `npm run dev -- --hostname 127.0.0.1 --port 3101`. Choose **Continue as admin** at `http://localhost:3101/sign-in`. This development-only session leaves MFA enrollment unchanged. Restart without the flag to restore email sign-in.
+
 ## Fictional staff invitations
 
 The seed creates one invite per role:

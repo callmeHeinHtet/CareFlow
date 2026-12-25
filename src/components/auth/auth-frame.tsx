@@ -2,6 +2,7 @@ import { FlaskConical } from "lucide-react";
 import { Brand } from "../brand";
 import { ClinicTour } from "./clinic-tour";
 import { SignInHelp } from "./sign-in-help";
+import { localDemoOrigin } from "../../server/auth/local-demo";
 
 export function AuthFrame({ eyebrow, title, detail, children }: {
   eyebrow: string;
@@ -13,7 +14,7 @@ export function AuthFrame({ eyebrow, title, detail, children }: {
     <main className="auth-layout">
       <header className="auth-header">
         <Brand />
-        <SignInHelp />
+        {!localDemoOrigin() && <SignInHelp />}
       </header>
       <div className="auth-content">
         <section className="staff-pass" aria-labelledby="auth-title">
