@@ -168,19 +168,22 @@ export async function seedCareFlow(db: PrismaClient) {
       });
     }
 
+    // Keep the fictional opening stock usable whenever a new demo is seeded.
+    const today = new Date();
     const medicines = [
-      ["MED-PARA-500", "Paracetamol", "Tablet", "500 mg", 250, 30, 86, "2027-02-14"],
-      ["MED-AMOX-500", "Amoxicillin", "Capsule", "500 mg", 650, 30, 24, "2026-10-03"],
-      ["MED-IBU-200", "Ibuprofen", "Tablet", "200 mg", 250, 20, 12, "2026-09-18"],
-      ["MED-ORS", "Oral rehydration salts", "Sachet", "Standard", 300, 20, 44, "2027-01-28"],
+      ["MED-PARA-500", "Paracetamol", "Tablet", "500 mg", 250, 30, 86, 240],
+      ["MED-AMOX-500", "Amoxicillin", "Capsule", "500 mg", 650, 30, 24, 120],
+      ["MED-IBU-200", "Ibuprofen", "Tablet", "200 mg", 250, 20, 12, 90],
+      ["MED-ORS", "Oral rehydration salts", "Sachet", "Standard", 300, 20, 44, 180],
     ] as const;
 
     for (const [index, medicine] of medicines.entries()) {
-      const [code, name, form, strength, unitPrice, reorderAt, stock, expiry] = medicine;
+      const [code, name, form, strength, unitPrice, reorderAt, stock, shelfLifeDays] = medicine;
+      const expiresAt = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + shelfLifeDays));
       await tx.medication.create({
         data: {
           id: ids.medications[index], code, name, form, strength, unitPrice, reorderAt,
-          lots: { create: { id: ids.lots[index], batchNumber: `BATCH-${index + 1}`, expiresAt: new Date(`${expiry}T00:00:00.000Z`), quantityOnHand: stock } },
+          lots: { create: { id: ids.lots[index], batchNumber: `BATCH-${index + 1}`, expiresAt, quantityOnHand: stock } },
           transactions: { create: { type: InventoryTransactionType.RECEIPT, quantity: stock, notes: "Fictional opening balance" } },
         },
       });
