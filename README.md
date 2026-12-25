@@ -1,23 +1,34 @@
 # CareFlow
 
-CareFlow is a portfolio-grade hospital operations workstation. It demonstrates a secure staff journey and patient flow from registration through discharge across Reception, Nursing, Doctors, Pharmacy, Cashier, and Admin roles.
+A hospital operations demo built with **Next.js, TypeScript, PostgreSQL and Prisma**. Six staff roles share one visit record from registration to discharge. If two cashiers try to settle the same invoice, only one payment can go through.
 
-CareFlow uses fictional records only. It is not certified for clinical use and must never receive real patient data.
+[Run locally](#run-locally) · [Follow a payment](#follow-a-payment) · [Browser walkthrough](tests/e2e/auth.spec.ts) · [CI runs](https://github.com/callmeHeinHtet/careflow/actions/workflows/ci.yml)
 
-## Local setup
+**Fictional records only.** CareFlow is a portfolio project without clinical certification. Never enter real patient data.
 
-Requirements: Node.js 24+, npm, and Docker Desktop.
+![CareFlow operations dashboard with eight fictional visits, their queue positions, department capacity and stock alerts](docs/workstation.png)
+
+*The [overview component](src/components/careflow/overview-view.tsx) rendered locally with [fictional fixtures](src/lib/seed.ts).*
+
+## Follow a payment
+
+1. A cashier selects **Mark paid**. The [workstation](src/components/careflow/careflow-app.tsx) sends the visit and invoice versions with a new request key. The server reads the amount from the stored invoice.
+2. The [payment route](src/app/api/visits/%5Bid%5D/payment/route.ts) checks staff access. The [request handler](src/server/http/idempotency.ts) can replay a completed result for 24 hours when the same staff member retries the same operation with the original key and payload.
+3. The [fulfillment service](src/server/services/fulfillment-service.ts) checks both versions, records the payment, marks the invoice paid and discharges the visit in one database transaction. A second cashier working from a stale copy gets a conflict.
+4. The workstation reloads the [workspace snapshot](src/server/repositories/workspace-repository.ts) from PostgreSQL. The audit trail records the settlement.
+
+The [concurrency tests](tests/integration/fulfillment-workflow.test.ts) exercise simultaneous payments, competing pharmacy requests and insufficient stock. The [request tests](tests/integration/mutation-infrastructure.test.ts) cover duplicate submissions, conflicting payloads and audit rollback.
+
+## Run locally
+
+Use Node.js 24, npm and Docker with Compose. Run the following PowerShell commands in a fresh checkout.
 
 ```powershell
-npm install
+npm ci
 Copy-Item .env.example .env.local
-npm run services:start
-npm run db:deploy
-npm run db:seed
-npm run dev
 ```
 
-Before starting the app, replace these three placeholders in `.env.local` with independently generated values:
+Generate a separate value for each placeholder below and copy the output into `.env.local`. Keep these values private.
 
 ```powershell
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" # AUTH_SECRET
@@ -25,18 +36,22 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" # MF
 node -e "console.log(require('crypto').randomBytes(48).toString('base64'))" # RECOVERY_CODE_PEPPER
 ```
 
-Open:
+**Use a dedicated local database.** Check `DATABASE_URL` before continuing. The [seed script](prisma/seed.ts) replaces existing records with six departments, eight fictional patients and six staff invitations.
 
-- CareFlow: `http://localhost:3000`
-- Local Mailpit inbox: `http://localhost:8025`
+```powershell
+npm run services:start
+npm run db:generate
+npm run db:deploy
+npm run db:seed
+npm run dev
+```
 
-The first sign-in sends a single-use link to Mailpit, then requires TOTP authenticator enrollment. Recovery codes are displayed once. To stop PostgreSQL and Mailpit without deleting data, run `npm run services:stop`.
+Open [CareFlow](http://localhost:3000) and enter `admin@careflow.test` to explore all workspaces. Follow the single-use link in [Mailpit](http://localhost:8025), enroll an authenticator app and save the recovery codes when they appear. To stop PostgreSQL and Mailpit while retaining data, run `npm run services:stop`.
 
-## Fictional staff invitations
+<details>
+<summary>Staff invitations and access rules</summary>
 
-The seed creates one invite per role:
-
-| Role | Email |
+| Role | Fictional account |
 | --- | --- |
 | Reception | `reception@careflow.test` |
 | Nurse | `nurse@careflow.test` |
@@ -45,46 +60,34 @@ The seed creates one invite per role:
 | Cashier | `cashier@careflow.test` |
 | Admin | `admin@careflow.test` |
 
-There are no passwords and no public sign-up. Unknown, suspended, deactivated, or ended-employment addresses receive the same generic browser response but no email or usable token.
+[Auth.js](src/auth.ts) uses invitation-only email links over SMTP. [Invitation checks](src/server/auth/invite-policy.ts) exclude unknown, suspended, deactivated and former staff accounts while keeping the browser response consistent.
 
-## Implemented backend foundation
+There is no password login or public registration. The [proxy](src/proxy.ts) redirects visitors based on a cookie. Protected API routes independently [validate the session](src/server/auth/authorize.ts), MFA status and [role permissions](src/server/auth/permissions.ts). Sessions support revocation, absolute expiry and a 30-minute idle timeout. [MFA](src/server/auth/mfa-service.ts) includes TOTP replay protection, [AES-256-GCM encryption](src/server/auth/mfa-crypto.ts) for authenticator secrets and hashed recovery codes. [Private JSON responses](src/server/http/json-response.ts) use `Cache-Control: no-store`.
 
-- PostgreSQL 16 schema and reproducible Prisma migrations for patients, visits, clinical records, inventory, billing, audits, staff identities, sessions, and MFA.
-- Deterministic fictional seed with six departments, eight patients, operational records, and six staff invitations.
-- Auth.js invite-only email authentication over provider-neutral SMTP.
-- Revocable database sessions with absolute expiry, 30-minute idle expiry, and bounded activity refresh.
-- Required TOTP MFA with AES-256-GCM encrypted secrets, replay protection, and hashed one-time recovery codes.
-- Central capability matrix for all six roles; operational routes enforce authentication, MFA, and role permissions on the server.
-- Protected `/api/dashboard` and `/api/patients` reads plus public dependency-aware `/api/health`.
-- Responsive sign-in, MFA enrollment, recovery, and verification interfaces.
+</details>
 
-The operational workstation now loads its patient, visit, inventory, billing, and audit snapshot from PostgreSQL. Triage, consultation, dispensing, and payment mutations use authenticated transactional APIs and refresh authoritative server state; browser storage is not an operational datastore.
+## Verify the workflows
 
-## Architecture and security boundary
-
-`prisma/schema.prisma` defines the canonical PostgreSQL model, `prisma/migrations` contains the migration history, and `prisma/seed.ts` owns fictional seed data. `src/server/auth` owns invite policy, database-session validation, MFA, and permissions. `src/proxy.ts` performs only an optimistic cookie redirect; every protected route repeats authoritative database-backed authorization.
-
-MFA and authentication secrets exist only in environment variables. Sensitive responses use `Cache-Control: no-store`. CareFlow does not log magic-link tokens, MFA secrets, recovery codes, or patient payloads. Production must use a managed PostgreSQL database, HTTPS, a real SMTP provider, independently generated secrets, and migration credentials appropriate to the selected host.
-
-## Integration-test database
-
-Create the isolated test database once after starting services:
+Run `npm test` for the unit and contract suites after generating Prisma Client. Stop the development server before running the full suite. For integration and browser tests, use a disposable database named `careflow_test` and a dedicated Mailpit instance. The [test helpers](src/server/db/reset-test-db.ts) reset the test data and [Playwright setup](tests/e2e/global-setup.ts) clears the inbox.
 
 ```powershell
+# With local services running, create the test database once.
 docker compose exec -T postgres createdb -U careflow careflow_test
 Copy-Item .env.test.example .env.test
 npm run db:test:deploy
-npm run test:integration
+npx playwright install chromium
+npm run verify
 ```
 
-The integration helper refuses to run unless the database name is exactly `careflow_test`.
+The [CI workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `master`. It checks unit and PostgreSQL integration tests, lint, types, the production build, the browser journey and a high-severity dependency audit.
 
-## Verification
+## Code map
 
-```powershell
-npm test
-npm run test:integration
-npm run lint
-npm run build
-npm audit
-```
+| Area | Starting points |
+| --- | --- |
+| Data model | [Prisma schema](prisma/schema.prisma) · [PostgreSQL migrations](prisma/migrations) |
+| Workflows | [Visits](src/server/services/visit-service.ts) · [Consultations](src/server/services/consultation-service.ts) · [Dispensing and billing](src/server/services/fulfillment-service.ts) |
+| Read APIs | [Dashboard](src/app/api/dashboard/route.ts) · [Patients](src/app/api/patients/route.ts) · [Public database health check](src/app/api/health/route.ts) |
+| Audit | [Write events](src/server/audit/write-audit-event.ts) · [Read events](src/server/repositories/audit-repository.ts) |
+
+For a hosted demo, use HTTPS, a managed PostgreSQL database, separate migration credentials, independent environment secrets and an SMTP provider. Keep patient payloads, sign-in links, MFA secrets and recovery codes out of logs.
