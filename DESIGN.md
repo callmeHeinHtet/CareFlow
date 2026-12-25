@@ -1,6 +1,6 @@
 # CareFlow
 
-CareFlow follows one outpatient visit through six stations. The sign-in map shows the order of the stations. The staff map shows the number of matching visits at each one. Waiting patients count toward reception.
+CareFlow follows one outpatient visit through six stations. The sign-in map shows the order of the stations. Keep the 3D clinic on the sign-in page only. Staff land on active visits, with critical and urgent patients first.
 
 ## Staff access
 
@@ -11,7 +11,7 @@ CareFlow follows one outpatient visit through six stations. The sign-in map show
 ## Workstation
 
 - Give the most space to the current visit list or task. Keep the stage and priority visible as text.
-- Search visits by name, queue number or department. Combine the search with stage filters.
+- Search visits by name, queue number, phone or department. Let staff open records from search without leaving their current task. Offer stage filters on the overview.
 - Show the selected patient's actual visit details. Never fabricate appointment history, staff activity, shift times or alerts.
 - Preserve the fictional data notice, staff permissions, invitation requirement and MFA.
 

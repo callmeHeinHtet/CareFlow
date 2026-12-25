@@ -1,93 +1,102 @@
+import { ArrowRight, CalendarDays, ChevronRight, HeartPulse, ListFilter, PackageOpen, Pill, Plus, Receipt, Stethoscope } from "lucide-react";
 import { useState } from "react";
-import { ArrowUpRight, ChevronRight, History, PackageSearch, Plus, UsersRound, X } from "lucide-react";
-import type { DemoState, Patient } from "../../lib/types";
-import { ClinicMap } from "../auth/clinic-tour";
-import { stageLabel, stageOrder } from "./constants";
-import { EmptyState, PriorityBadge } from "./ui";
+import { highPriority, orderQueue } from "../../lib/visit-list";
+import type { DemoState, Patient, Role, Stage } from "../../lib/types";
+import { stageLabel, type ViewId } from "./constants";
+import { EmptyState, VisitList } from "./ui";
 
 type Props = {
-  data: DemoState;
-  patients: Patient[];
-  onView: (view: "queue" | "pharmacy" | "audit" | "departments") => void;
   onSelect: (patient: Patient) => void;
+  data: DemoState;
+  role: Role;
+  dateLabel: string;
+  onView: (view: ViewId) => void;
   onRegister?: () => void;
 };
-const station = (patient: Patient) => patient.stage === "waiting" ? "registration" : patient.stage;
-const urgent = (p: Patient) => ["urgent", "critical"].includes(p.priority) && p.stage !== "discharged";
 
-export function OverviewView({ data, patients, onView, onSelect, onRegister }: Props) {
-  const [filter, setFilter] = useState<typeof stageOrder[number] | "all" | "priority">("all");
-  const active = data.patients.filter(patient => patient.stage !== "discharged");
+const worklists = [
+  { id: "triage", label: "Triage", icon: HeartPulse, role: "Nurse" },
+  { id: "consultation", label: "Consultations", icon: Stethoscope, role: "Doctor" },
+  { id: "pharmacy", label: "Pharmacy", icon: Pill, role: "Pharmacy" },
+  { id: "billing", label: "Billing", icon: Receipt, role: "Cashier" },
+] as const;
+
+const stages: Stage[] = ["waiting", "triage", "consultation", "pharmacy", "billing"];
+const atStage = (patient: Patient, stage: Stage) => patient.stage === stage || (stage === "waiting" && patient.stage === "registration");
+
+export function OverviewView({ data, onView, onSelect, onRegister, dateLabel, role }: Props) {
+  const [tab, setTab] = useState<"active" | "priority" | "discharged">("active");
+  const [stage, setStage] = useState<Stage | "">("");
+  const { patients } = data;
+  const active = orderQueue(patients.filter(patient => patient.stage !== "discharged"));
+  const discharged = patients.filter(patient => patient.stage === "discharged");
+  const urgent = active.filter(highPriority);
+  const tabs = [
+    { id: "active", label: "Active", rows: active },
+    { id: "priority", label: "High priority", rows: urgent },
+    { id: "discharged", label: "Discharged", rows: discharged },
+  ] as const;
+  const rows = tabs.find(item => item.id === tab)!.rows;
+  const shown = rows.filter(patient => !stage || atStage(patient, stage));
   const lowStock = data.inventory.filter(item => item.stock <= item.reorderAt);
-  const shown = patients.filter(patient => filter === "all" || (filter === "priority" ? urgent(patient) : station(patient) === filter));
-  const counts = stageOrder.map(stage => patients.filter(patient => station(patient) === stage).length);
-  const title = filter === "all" ? "Visit board" : filter === "priority" ? "Priority visits" : filter === "registration" ? "Reception" : stageLabel[filter];
-  const current = stageOrder.findIndex(stage => stage === filter);
+  const shortcut = worklists.find(item => item.role === role);
   return <>
-    <div className="masthead">
+    <div className="masthead overview-head">
       <div><h1>Operations overview</h1>
-        <p className="masthead-detail">{active.length} active visits · Select a station to see its patients.</p>
+        <p className="masthead-detail"><CalendarDays size={16} />{dateLabel}<span>Fictional records only</span></p>
       </div>
       <div className="row-actions">
-        <button className="secondary-button" onClick={() => onView("queue")}>Open queue <ArrowUpRight size={16} /></button>
-        {onRegister && <button className="primary-button" onClick={onRegister}><Plus size={17} />Register patient</button>}
+        <button className="secondary-button" onClick={() => onView("queue")}>Open queue <ArrowRight size={16} /></button>
+        {onRegister && <button className="primary-button" onClick={onRegister}><Plus size={18} />Register patient</button>}
+        {shortcut && <button className="primary-button" onClick={() => onView(shortcut.id)}><shortcut.icon size={18} />{shortcut.label}</button>}
       </div>
     </div>
-    <div className="floor-board">
-      <section className="floor-plan" aria-label="Filter visits by station">
-        <ClinicMap stop={current} counts={counts} onSelect={index => setFilter(current === index ? "all" : stageOrder[index])} />
-        <div className="floor-filters">
-          <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All visits <span>{patients.length}</span></button>
-          <button aria-pressed={filter === "priority"} onClick={() => setFilter("priority")}>Priority <span>{patients.filter(urgent).length}</span></button>
-          <button aria-pressed={filter === "discharged"} onClick={() => setFilter("discharged")}>Discharged <span>{counts.at(-1)}</span></button>
+    <div className="overview-grid">
+      <section className="work-surface visit-board" aria-label="Visit board">
+        <div className="board-controls">
+          <div role="group" aria-label="Visit status" className="list-tabs">
+            {tabs.map(item => <button key={item.id} aria-pressed={tab === item.id} onClick={() => {
+              setTab(item.id);
+              setStage("");
+            }}>{item.label}<span className={item.id === "priority" && urgent.length ? "attention-count" : ""}>{item.rows.length}</span></button>)}
+          </div>
+          {tab !== "discharged" && <label className="list-select">
+            <ListFilter size={17} />
+            <select aria-label="Filter by stage" value={stage} onChange={event => setStage(event.target.value as Stage | "")}>
+              <option value="">All stages</option>
+              {stages.map(value => <option key={value} value={value}>{stageLabel[value]} ({rows.filter(patient => atStage(patient, value)).length})</option>)}
+            </select>
+          </label>}
         </div>
+        {shown.length ? <VisitList patients={shown} onSelect={onSelect} /> :
+          <EmptyState text={stage ? "No visits at this stage." : tab === "priority" ? "No urgent or critical visits." : tab === "active" ? "No active visits." : "No discharged patients."}
+            action={stage && <button className="text-button" onClick={() => setStage("")}>Show all stages</button>} />}
       </section>
-
-      <div className="clipboard">
-        <div className="clip" aria-hidden="true"><i /></div>
-        <div className="chart-paper">
-          <div className="chart-title">
-            <h2>{title} <span>{shown.length}</span></h2>
-            {filter === "all" ? <span className="chart-label">Outpatient</span> :
-              <button className="text-button" onClick={() => setFilter("all")}><X size={14} />Clear filter</button>}
-          </div>
-          <div className="chart-records">
-            {shown.length ? shown.map(patient => (
-              <button className="visit" key={patient.visitId ?? patient.id} onClick={() => onSelect(patient)}>
-                <span className="chart-token">{patient.queueNumber}<small>{patient.arrival}</small></span>
-                <span className="chart-patient"><strong>{patient.name}</strong><small>{patient.department} · {patient.age} / {patient.sex}</small></span>
-                <span className="chart-status">
-                  <PriorityBadge priority={patient.priority} />
-                  <small>{stageLabel[patient.stage]}</small>
-                </span>
-                <ChevronRight size={16} />
-              </button>
-            )) : <EmptyState text="No visits match this selection." />}
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div className="desk-notes">
-      <section className="work-surface capacity-panel">
-        <div className="surface-heading"><h2>Clinic capacity</h2>
-          <button className="text-button" onClick={() => onView("departments")}>Departments <ArrowUpRight size={15} /></button>
-        </div>
-        <div className="capacity-rows">
-          {data.departments.map(({id,name,capacity}) => {
+      <aside className="overview-side">
+        <section className="work-surface shortcuts">
+          <h2>Worklists</h2>
+          {worklists.map(({ id, icon: Icon, label }) => <button key={id} onClick={() => onView(id)}>
+            <span className={`work-icon stage-${id}`}><Icon size={19} /></span>
+            {label}
+            <strong>{active.filter(patient => patient.stage === id || (id === "triage" && patient.stage === "waiting")).length}</strong>
+            <ChevronRight size={17} />
+          </button>)}
+          {lowStock.length > 0 && <button className="stock-alert" onClick={() => onView("pharmacy")}>
+            <PackageOpen size={19} />{lowStock.length} low-stock {lowStock.length === 1 ? "item" : "items"}<ArrowRight size={16} />
+          </button>}
+        </section>
+        <section className="work-surface capacity">
+          <button onClick={() => onView("departments")}><span>Department capacity</span><ArrowRight size={18} /></button>
+          {data.departments.map(({ id, name, capacity }) => {
             const used = active.filter(patient => patient.department === name).length;
-            return <div className="capacity-row" key={id}>
-              <span>{name}</span><span className="mono">{used} / {capacity}</span>
-              <progress aria-label={name} max={Math.max(1,capacity)} value={used} />
+            return <div key={id}>
+              <span>{name}</span>
+              <progress aria-label={name} max={Math.max(1, capacity)} value={used} />
+              <span>{used} / {capacity}</span>
             </div>;
           })}
-        </div>
-      </section>
-      <div className="handoff-notes">
-        <button onClick={() => onView("pharmacy")}><PackageSearch /><span>Low stock<small>{lowStock.length ? lowStock.map(item => item.name).join(", ") : "No stock warnings"}</small></span><ArrowUpRight size={17}/></button>
-        <button onClick={() => onView("audit")}><History /><span>Activity log<small>{data.audit.length} recent events</small></span><ArrowUpRight size={17} /></button>
-        <button onClick={() => onView("queue")}><UsersRound /><span>Patient queue<small>{active.filter(patient=>["waiting","triage"].includes(patient.stage)).length} waiting for triage</small></span><ArrowUpRight size={17} /></button>
-      </div>
+        </section>
+      </aside>
     </div>
   </>;
 }

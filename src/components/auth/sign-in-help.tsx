@@ -15,7 +15,7 @@ export function SignInHelp() {
         <button className="icon-button" aria-label="Close help" onClick={() => dialog.current?.close()}><X size={18} /></button>
       </div>
       <h3>Visiting CareFlow?</h3>
-      <p>Choose a numbered stop on the clinic map to follow a sample visit. You can explore all six stops without signing in.</p>
+      <p>On the sign-in page, choose a numbered stop on the clinic map to follow a sample visit.</p>
       <h3>Waiting for a link?</h3>
       <p>Use the address on your staff invitation. Check your spam folder, then request a new link if 15 minutes have passed.</p>
       <h3>Need a verification code?</h3>

@@ -10,6 +10,13 @@ import {
 import { createDemoState } from "../src/lib/seed";
 
 describe("CareFlow domain transitions", () => {
+  it("breaks priority ties by arrival date across midnight", () => {
+    const [patient] = createDemoState().patients;
+    const first = { ...patient, arrivedAt: "2026-12-24T23:55:00Z", arrival: "23:55" };
+    const second = { ...patient, arrivedAt: "2026-12-25T00:10:00Z", arrival: "00:10" };
+    expect(orderQueue([second, first])).toEqual([first, second]);
+  });
+
   it("submits triage and advances a waiting patient", () => {
     const state = createDemoState();
     const result = submitTriage(state, {

@@ -1,19 +1,29 @@
-"use client";
-
-import { useMemo, useState } from "react";
-import { ArrowRight, Download, Plus } from "lucide-react";
+import { useState } from "react";
+import { Download, ListFilter, Plus, X } from "lucide-react";
 import type { Patient } from "../../lib/types";
-import { EmptyState, Masthead, PriorityBadge } from "./ui";
+import { highPriority } from "../../lib/visit-list";
+import { VisitList, EmptyState, Masthead } from "./ui";
 
-type PatientFilter = "all" | "active" | "review";
+type Props = {
+  patients: Patient[];
+  query: string;
+  onSelect: (patient: Patient) => void;
+  onRegister: () => void;
+  canRegister: boolean;
+  clearSearch: () => void;
+};
 
-export function PatientsView({ patients, query, onSelect, onRegister, canRegister }: { patients: Patient[]; query: string; onSelect: (patient: Patient) => void; onRegister: () => void; canRegister: boolean }) {
-  const [filter, setFilter] = useState<PatientFilter>("all");
-  const filtered = useMemo(() => patients.filter((patient) => {
-    if (filter === "active") return patient.stage !== "discharged";
-    if (filter === "review") return patient.priority === "critical" || patient.priority === "urgent";
-    return true;
-  }), [filter, patients]);
+export function PatientsView({ patients, query, onSelect, onRegister, canRegister, clearSearch }: Props) {
+  const [filter, setFilter] = useState("all");
+  const [sort, setSort] = useState("name");
+  const choices = [
+    { id: "all", label: "All", rows: patients },
+    { id: "active", label: "Active", rows: patients.filter(patient => patient.stage !== "discharged") },
+    { id: "priority", label: "High priority", rows: patients.filter(highPriority) },
+    { id: "discharged", label: "Discharged", rows: patients.filter(patient => patient.stage === "discharged") },
+  ];
+  const rows = choices.find(choice => choice.id === filter)!.rows;
+  const filtered = sort === "name" ? [...rows].sort((a, b) => a.name.localeCompare(b.name)) : rows;
 
   const exportList = () => {
     const rows = [["Queue", "Patient", "Department", "Priority", "Stage"], ...filtered.map((patient) => [patient.queueNumber, patient.name, patient.department, patient.priority, patient.stage])];
@@ -27,24 +37,31 @@ export function PatientsView({ patients, query, onSelect, onRegister, canRegiste
   };
 
   return <>
-    <Masthead title="Patients" detail="Select a patient to review their visit and care history." action={<div className="row-actions"><button className="secondary-button" onClick={exportList}><Download size={16} />Export CSV</button>{canRegister && <button className="primary-button" onClick={onRegister}><Plus size={16} />Add patient</button>}</div>} />
-    <div className="filter-bar" role="group" aria-label="Filter patients">
-      <button className={`filter-chip ${filter === "all" ? "active" : ""}`} aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All patients <span>{patients.length}</span></button>
-      <button className={`filter-chip ${filter === "active" ? "active" : ""}`} aria-pressed={filter === "active"} onClick={() => setFilter("active")}>Active visits <span>{patients.filter((patient) => patient.stage !== "discharged").length}</span></button>
-      <button className={`filter-chip ${filter === "review" ? "active" : ""}`} aria-pressed={filter === "review"} onClick={() => setFilter("review")}>Needs review <span>{patients.filter((patient) => patient.priority === "critical" || patient.priority === "urgent").length}</span></button>
-      {query && <span className="muted">Matching “{query}”</span>}
-    </div>
-    <section className="patient-files" aria-label="Patient files">
-      {filtered.length ? filtered.map(patient => (
-        <button className={`patient-row stage-${patient.stage}`} key={patient.visitId ?? patient.id} onClick={() => onSelect(patient)}>
-          <span className="file-tab mono">{patient.queueNumber}</span>
-          <span className="file-paper">
-            <span className="file-heading"><strong>{patient.name}</strong><ArrowRight size={17} /></span>
-            <span className="file-demo">{patient.age} years · {patient.sex} · {patient.department}</span>
-            <span className="file-state"><PriorityBadge priority={patient.priority} /><span>{patient.stage}</span></span>
-          </span>
-        </button>
-      )) : <EmptyState text="No patients match these filters." />}
+    <Masthead title="Patients" detail="Select a name to open the patient record." action={<div className="row-actions">
+      <button className="secondary-button" disabled={!filtered.length} onClick={exportList}><Download size={16} />Export CSV</button>
+      {canRegister && <button className="primary-button" onClick={onRegister}><Plus size={17} />Register patient</button>}
+    </div>} />
+    <section className="work-surface visit-board directory-board" aria-label="Patient records">
+      {query && <div className="matching-visits"><span>Results for “{query}”</span>
+        <button className="text-button" onClick={clearSearch}>Clear <X size={16} /></button>
+      </div>}
+      <div className="board-controls">
+        <div className="list-tabs" role="group" aria-label="Filter patients">
+          {choices.map(item => <button key={item.id} aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>
+            {item.label}<span>{item.rows.length}</span>
+          </button>)}
+        </div>
+        <label className="list-select">
+          <ListFilter size={17} />
+          <select aria-label="Sort patients" value={sort} onChange={event => setSort(event.target.value)}>
+            <option value="name">Name A–Z</option><option value="newest">Latest arrival</option>
+          </select>
+        </label>
+      </div>
+      {filtered.length ? <VisitList patients={filtered} directory onSelect={onSelect} /> :
+        <EmptyState text="No patients match these filters." action={
+          <button className="text-button" onClick={() => { setFilter("all"); clearSearch(); }}>Show all patients</button>
+        } />}
     </section>
   </>;
 }

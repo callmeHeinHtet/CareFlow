@@ -1,147 +1,185 @@
-import { useState } from "react";
-import {
-  Database, FileCheck2, FlaskConical, KeyRound, ListOrdered,
-  LockKeyhole, Search, ShieldCheck, Stethoscope,
-} from "lucide-react";
-import type { DemoState } from "../../lib/types";
+import { useState, type ReactNode } from "react";
+import { ListFilter, LockKeyhole, Search } from "lucide-react";
+import type { DemoState, Patient, Priority, Stage } from "../../lib/types";
 import { stageLabel, viewCopy } from "./constants";
-import { EmptyState, Masthead } from "./ui";
+import { VisitList, EmptyState, Masthead, PriorityBadge } from "./ui";
 
 type Props = { data: DemoState };
+type VisitAction = { onSelect: (patient: Patient) => void };
 
-function Appointments({ data: { patients } }: Props) {
-  const [filter, setFilter] = useState<"All visits" | "In clinic" | "Discharged">("All visits");
-  const visits = [...patients].sort((a, b) => a.arrival.localeCompare(b.arrival));
-  const lists = {
-    "All visits": visits,
-    "In clinic": visits.filter(p => p.stage !== "discharged"),
-    Discharged: visits.filter(p => p.stage === "discharged"),
-  };
-  const shown = lists[filter];
+function Appointments({ data: { patients }, onSelect }: Props & VisitAction) {
+  const [filter, setFilter] = useState("All visits");
+  const [department, setDepartment] = useState("");
+  const departments = [...new Set(patients.map(patient => patient.department))].sort();
+  // Preserve full arrival order from the server. Display times alone omit the date.
+  const arrivals = patients.filter(patient => !department || patient.department === department);
+  const tabs = [
+    { label: "All visits", rows: arrivals },
+    { label: "In clinic", rows: arrivals.filter(patient => patient.stage !== "discharged") },
+    { label: "Discharged", rows: arrivals.filter(patient => patient.stage === "discharged") },
+  ];
+  const shown = tabs.find(tab => tab.label === filter)!.rows;
 
-  return <section className="work-surface">
-    <header className="surface-heading"><h2>Arrival log</h2><span>Time in UTC</span></header>
-    <div className="log-tabs" role="group" aria-label="Filter visits">
-      {(Object.keys(lists) as (keyof typeof lists)[]).map(label =>
-        <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>
-          {label} <span className="mono">{lists[label].length}</span>
-        </button>)}
+  return <section className="work-surface visit-board" aria-label="Arrivals">
+    <div className="board-controls">
+      <div className="list-tabs" role="group" aria-label="Filter visits">
+        {tabs.map(({ label, rows }) =>
+          <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>
+            {label}<span>{rows.length}</span>
+          </button>)}
+      </div>
+      <label className="list-select">
+        <ListFilter size={17} />
+        <select aria-label="Filter by department" value={department} onChange={event => setDepartment(event.target.value)}>
+          <option value="">All departments</option>
+          {departments.map(name => <option key={name}>{name}</option>)}
+        </select>
+      </label>
     </div>
-    {shown.length ? <ol className="arrival-log">
-      {shown.map(p => <li key={p.visitId ?? p.id} className={`stage-${p.stage}`}>
-        <time className="mono">{p.arrival}</time>
-        <div><strong>{p.name}</strong><small>{p.queueNumber} · {p.department}</small></div>
-        <span>{stageLabel[p.stage]}</span>
-      </li>)}
-    </ol> : <EmptyState text="No visits in this group." />}
+    {shown.length ? <VisitList patients={shown} onSelect={onSelect} /> :
+      <EmptyState text={patients.length ? "No visits match these filters." : "No registered visits."}
+        action={patients.length > 0 && <button className="text-button" onClick={() => {
+          setDepartment("");
+          setFilter("All visits");
+        }}>Show all visits</button>} />}
+  </section>;
+}
+
+type DirectoryProps = {
+  title: string; placeholder: string; query: string; setQuery: (value: string) => void;
+  count: number; total: number; columns: string[]; children: ReactNode;
+};
+
+function matchesQuery(query: string, ...fields: string[]) {
+  return fields.join(" ").toLowerCase().includes(query.trim().toLowerCase());
+}
+
+function Directory({ title, placeholder, query, setQuery, count, total, columns, children }: DirectoryProps) {
+  return <section className="work-surface directory">
+    <header className="surface-heading">
+      <div className="row-actions">
+        <h2>{title}</h2>
+        <small aria-live="polite">{query.trim() ? `${count} of ${total}` : total}</small>
+      </div>
+      <label className="directory-search">
+        <Search size={17} aria-hidden="true" />
+        <input type="search" aria-label={placeholder} placeholder={placeholder} value={query} onChange={event => setQuery(event.target.value)} />
+      </label>
+    </header>
+    {count ? <table aria-label={title}>
+      <thead><tr className="directory-labels">{columns.map(column => <th scope="col" key={column}>{column}</th>)}</tr></thead>
+      <tbody>{children}</tbody>
+    </table> : <EmptyState text={total ? "No matches found." : "No entries yet."}
+      action={total ? <button className="text-button" onClick={() => setQuery("")}>Clear search</button> : null} />}
   </section>;
 }
 
 function Services({ data: { services } }: Props) {
-  return <section className="work-surface">
-    <header className="surface-heading"><h2>Fee schedule</h2><span>{services.length} active services</span></header>
-    {(["CONSULTATION", "LAB"] as const).map(type => {
-      const group = services.filter(service => service.type === type);
-      const Icon = type === "LAB" ? FlaskConical : Stethoscope;
-      return <section key={type} className="fee-group">
-        <h3><Icon size={18} />{type === "LAB" ? "Laboratory" : "Consultation"} ({group.length})</h3>
-        <dl>{group.map(service => <div key={service.id}>
-          <dt><strong>{service.name}</strong><small>{service.code} · {service.department ?? "All departments"}</small></dt>
-          <dd className="mono">{service.unitPrice.toLocaleString()} MMK</dd>
-        </div>)}</dl>
-      </section>;
-    })}
-  </section>;
+  const [query, setQuery] = useState("");
+  const types = { LAB: "Laboratory", CONSULTATION: "Consultation" };
+  const matches = services.filter(service => matchesQuery(query,
+    service.name, service.code, types[service.type], service.department ?? "All departments"));
+
+  return <Directory title="Fee schedule" columns={["Service", "Type", "Department", "Unit price"]}
+    placeholder="Find a service or code" query={query} setQuery={setQuery} count={matches.length} total={services.length}>
+    {matches.map(service => <tr key={service.id}>
+      <th scope="row">{service.name}<small>{service.code}</small></th>
+      <td>{types[service.type]}</td>
+      <td>{service.department ?? "All departments"}</td>
+      <td className="directory-price">{service.unitPrice.toLocaleString("en-US")} MMK</td>
+    </tr>)}
+  </Directory>;
 }
 
 function Staff({ data: { staff } }: Props) {
-  const [search, setSearch] = useState("");
-  const matches = staff.filter(member =>
-    [member.displayName, member.role, member.department ?? "Cross-department", member.employeeNumber]
-      .join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  const [query, setQuery] = useState("");
   const statuses = { ACTIVE: "Active", ON_LEAVE: "On leave", ENDED: "Ended" };
+  const matches = staff.filter(member => matchesQuery(query,
+    member.displayName, member.role, member.department ?? "Unassigned", member.employeeNumber, statuses[member.status]));
 
-  return <>
-    <div className="roster-tools">
-      <label><Search size={17} /><input type="search" aria-label="Find staff" placeholder="Name, role, department or ID" value={search} onChange={e => setSearch(e.target.value)} /></label>
-      <span aria-live="polite">{matches.length} of {staff.length} staff · {staff.filter(m => m.status === "ACTIVE").length} active · {staff.filter(m => m.role === "Admin").length} admin</span>
-    </div>
-    {matches.length ? <ul className="staff-badges">
-      {matches.map(member => <li className="work-surface" key={member.id}>
-        <header><span>{member.role}</span><span className="mono">{member.employeeNumber}</span></header>
-        <div>
-          <span aria-hidden="true">{member.displayName.replace(/^Dr\.\s*/, "").split(/\s+/).slice(0, 2).map(word => word[0]).join("")}</span>
-          <div><h2>{member.displayName}</h2><small>{member.department ?? "Cross-department"}</small></div>
-        </div>
-        <footer data-active={member.status === "ACTIVE"}>{statuses[member.status]}</footer>
-      </li>)}
-    </ul> : <EmptyState text="No matching staff profiles." />}
-  </>;
+  return <Directory title="Staff directory" columns={["Name", "Role", "Department", "Status"]}
+    placeholder="Find a name, role or ID" query={query} setQuery={setQuery} count={matches.length} total={staff.length}>
+    {matches.map(member => <tr key={member.id}>
+      <th scope="row">{member.displayName}<small>{member.employeeNumber}</small></th>
+      <td>{member.role}</td>
+      <td>{member.department ?? "Unassigned"}</td>
+      <td><span className="staff-status" data-status={member.status}>{statuses[member.status]}</span></td>
+    </tr>)}
+  </Directory>;
 }
 
 function Departments({ data: { departments, patients, staff } }: Props) {
-  const doctors = staff.filter(m => m.status === "ACTIVE" && m.role === "Doctor");
-  return <section className="work-surface">
-    <header className="surface-heading"><h2>{departments.length} departments</h2><span>{doctors.length} active doctors · {patients.length} visits</span></header>
-    {departments.map(dept => {
-      const assigned = doctors.filter(m => m.department === dept.name);
-      const visits = patients.filter(p => p.departmentId ? p.departmentId === dept.id : p.department === dept.name);
-      const active = visits.filter(p => p.stage !== "discharged").length;
-      return <section className="unit-roster" key={dept.id}>
-        <span className="mono">{dept.code}</span>
-        <div><h3>{dept.name}</h3><small>{assigned.map(m => m.displayName).join(", ") || "No active doctor assigned"}</small></div>
-        <div>
-          <strong>{active} / {dept.capacity} places in use</strong>
-          <div className="load-track" aria-hidden="true"><span style={{ width: percentage(active, dept.capacity) }} /></div>
-          <small>{visits.length} total visits</small>
-        </div>
-      </section>;
-    })}
-  </section>;
+  const [query, setQuery] = useState("");
+  const doctors = staff.filter(member => member.status === "ACTIVE" && member.role === "Doctor");
+  const matches = departments.map(dept => {
+    const assigned = doctors.filter(member => member.department === dept.name).map(member => member.displayName);
+    const visits = patients.filter(patient => patient.departmentId ? patient.departmentId === dept.id : patient.department === dept.name);
+    return { ...dept, assigned, activeVisits: visits.filter(patient => patient.stage !== "discharged").length };
+  }).filter(dept => matchesQuery(query, dept.name, dept.code, ...dept.assigned));
+
+  return <Directory title="Department directory" columns={["Department", "Active doctors", "Active visits", "Capacity"]}
+    placeholder="Department or doctor" query={query} setQuery={setQuery} count={matches.length} total={departments.length}>
+    {matches.map(dept => <tr key={dept.id}>
+      <th scope="row">{dept.name}{dept.code !== dept.name && <small>{dept.code}</small>}</th>
+      <td>{dept.assigned.join(", ") || <span className="muted">No active doctor</span>}</td>
+      <td><span className="directory-caption">Active visits </span>{dept.activeVisits}</td>
+      <td><span className="directory-caption">Capacity </span>{dept.capacity}</td>
+    </tr>)}
+  </Directory>;
 }
 
-function percentage(n: number, total: number) {
-  return total ? `${Math.round(100 * n / total)}%` : "0%";
+function ReportRow({ label, count, total }: { label: ReactNode; count: number; total: number }) {
+  return <li>
+    <span>{label}</span>
+    <span className="report-bar" aria-hidden="true"><span style={{width: total ? `${100 * count / total}%` : "0%"}} /></span>
+    <strong>{count}</strong>
+  </li>;
 }
 
-function Analytics({ data: { patients, inventory, audit } }: Props) {
-  const done = patients.filter(p => p.stage === "discharged").length;
-  const priority = patients.filter(p => p.priority === "urgent" || p.priority === "critical").length;
-  const low = inventory.filter(m => m.stock <= m.reorderAt).length;
-  const rows = [
-    ["Discharged", done, patients.length, `${patients.length - done} still in clinic`],
-    ["Urgent or critical", priority, patients.length, "Includes discharged visits"],
-    ["Low stock", low, inventory.length, "Medicines at or below the reorder level"],
-  ] as const;
-  return <section className="work-surface">
-    <header className="surface-heading"><h2>Activity report</h2><span>{patients.length} visits · {inventory.length} medicines</span></header>
-    {rows.map(([name, count, total, note]) => <section className="report-line" key={name}>
-      <div><h3>{name}</h3><small>{note}</small></div>
-      <div className="load-track" aria-hidden="true"><span style={{ width: percentage(count, total) }} /></div>
-      <strong className="mono">{count} / {total} · {total ? percentage(count, total) : "—"}</strong>
-    </section>)}
-    <footer className="policy-row"><FileCheck2 /><div><h3>Audit log</h3><small>{audit.length} recent events in the append-only record</small></div></footer>
-  </section>;
+function Analytics({ data: { patients, inventory } }: Props) {
+  const active = patients.filter(patient => patient.stage !== "discharged");
+  const low = inventory.filter(item => item.stock <= item.reorderAt);
+  const stages: Stage[] = ["registration", "waiting", "triage", "consultation", "pharmacy", "billing", "discharged"];
+  const priorities: Priority[] = ["critical", "urgent", "soon", "routine"];
+  return <div className="visit-report">
+    <section className="work-surface">
+      <header className="surface-heading"><h2>Visits by stage</h2><span>{patients.length} recent {patients.length === 1 ? "visit" : "visits"}</span></header>
+      <ul>{stages.map(stage => <ReportRow key={stage} label={stageLabel[stage]} total={patients.length}
+        count={patients.filter(patient => patient.stage === stage).length} />)}</ul>
+    </section>
+    <section className="work-surface">
+      <header className="surface-heading"><h2>Priority in clinic</h2><span>{active.length} active {active.length === 1 ? "visit" : "visits"}</span></header>
+      <ul>{priorities.map(priority => <ReportRow key={priority} label={<PriorityBadge priority={priority} />} total={active.length}
+        count={active.filter(patient => patient.priority === priority).length} />)}</ul>
+    </section>
+    <section className="work-surface">
+      <header className="surface-heading"><h2>Low stock</h2><span>{low.length} of {inventory.length} {inventory.length === 1 ? "medicine" : "medicines"}</span></header>
+      {low.length ? <dl>{low.map(item => <div key={item.id}>
+        <dt>{item.name}</dt><dd>{item.stock} left · Reorder at {item.reorderAt}</dd>
+      </div>)}</dl> : <p className="muted">{inventory.length ? "All medicines are above their reorder levels." : "No medicines listed."}</p>}
+    </section>
+  </div>;
 }
 
-function Settings({ data }: Props) {
-  const policies = [
-    [KeyRound, "Staff access", "Only invited staff can sign in. Each email sign-in requires a second verification step."],
-    [Database, "Patient records", "CareFlow stores records in PostgreSQL and checks for conflicting changes before saving edits."],
-    [ListOrdered, "Queue order", "Staff assign priority. Patients with the same priority appear in order of arrival."],
-    [ShieldCheck, "Clinical audit", `The audit log keeps an append-only history. This view includes ${data.audit.length} recent events.`],
-  ] as const;
-  return <section className="work-surface">
-    <header className="surface-heading"><h2>CareFlow policies</h2><span className="policy-lock"><LockKeyhole size={14} />Read only</span></header>
-    {policies.map(([Icon, name, detail]) => <section key={name} className="policy-row">
-      <Icon /><div><h3>{name}</h3><p className="muted">{detail}</p></div>
-    </section>)}
+function Settings() {
+  return <section className="work-surface directory">
+    <header className="surface-heading"><h2>Clinic policies</h2><span className="row-actions"><LockKeyhole size={15} />Read only</span></header>
+    <dl className="clinic-policies">
+      <div><dt>Staff access</dt><dd>Each role has its own permissions. Staff who sign in by email also verify their identity with a second step.</dd></div>
+      <div><dt>Patient records</dt><dd>Use fictional details only. If someone changes a record while you edit it, reload and review their changes before saving.</dd></div>
+      <div><dt>Queue order</dt><dd>Critical visits come first, followed by urgent, soon and routine visits. Arrival time breaks ties.</dd></div>
+      <div><dt>Audit history</dt><dd>The activity log shows recent events available to your role. Staff cannot edit or remove recorded events.</dd></div>
+    </dl>
   </section>;
 }
 
 const sections = { appointments: Appointments, services: Services, analytics: Analytics, users: Staff, departments: Departments, settings: Settings };
 
-export function ReferenceSectionView({ view, data }: Props & { view: keyof typeof sections }) {
+export function ReferenceSectionView({ view, data, onSelect }: Props & VisitAction & { view: keyof typeof sections }) {
   const Section = sections[view];
-  return <><Masthead {...viewCopy[view]} /><Section data={data} /></>;
+  const { title, detail } = viewCopy[view];
+  return <>
+    <Masthead title={title} detail={detail} />
+    <Section data={data} onSelect={onSelect} />
+  </>;
 }

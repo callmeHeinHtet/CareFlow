@@ -24,6 +24,8 @@
   grid-template-columns: minmax(0, 1fr) clamp(404px,33vw,466px);
   gap:clamp(38px,5vw,92px); padding-block:42px 28px;
 }
+.auth-content.auth-verification { display:flex; justify-content:center; }
+.auth-verification .staff-pass { width:min(100%, 476px); }
 .staff-pass {
   position:relative; grid-column:2; grid-row:1; padding: 78px clamp(30px,3vw,48px) 0;
   border:1px solid #fff; border-radius:25px;

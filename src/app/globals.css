@@ -2,9 +2,9 @@
 
 :root {
   --ink: #132c50;
-  --muted: #536b88;
+  --muted: #506681;
   --line: #dce6f1;
-  --canvas: #f3f7fc;
+  --canvas: #f4f7fb;
   --paper: #fff;
   --blue: #1656dc;
   --blue-deep: #1043ae;
@@ -20,13 +20,13 @@
   --shadow: 0 2px 4px rgb(16 52 100 / 4%);
 }
 html { color-scheme: light; }
-body { margin: 0; background: var(--canvas); color: var(--ink); font: 14px/1.45 var(--font-ui); }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: 15px/1.45 var(--font-ui); }
 button, input, select, textarea { font: inherit; accent-color: var(--blue); }
 button, select { cursor: pointer; }
 :disabled { cursor: not-allowed; opacity: .55; }
 h1, h2, h3, strong { font-weight: 670; }
 h1 { font-size: clamp(25px,3vw,30px); letter-spacing: -.038em; line-height: 1.16; }
-h2 { font-size: 18px; letter-spacing: -.025em; line-height: 1.25; }
+h2 { font-size: 19px; letter-spacing: -.025em; line-height: 1.25; }
 svg { flex-shrink: 0; }
 ::selection { background: #c5ddff; color: var(--ink); }
 :focus-visible { outline: 3px solid #377dfa; outline-offset: 2px; }
@@ -36,8 +36,8 @@ svg { flex-shrink: 0; }
 .brand-mark { width: 1.3em; height: 1.3em; }
 .primary-button, .secondary-button, .icon-button, .text-button, .auth-primary, .auth-secondary {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 40px; padding: 0 15px; font-size: 14px; font-weight: 630;
-  border: 1px solid transparent; border-radius: 10px;
+  min-height: 44px; padding: 0 16px; font-size: 15px; font-weight: 630;
+  border: 1px solid transparent; border-radius: 9px;
   transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s;
 }
 .primary-button, .auth-primary { color: white; background: var(--blue); box-shadow: inset 0 -2px 0 #0d40b3, 0 2px 4px #2452b523; }
@@ -51,11 +51,11 @@ svg { flex-shrink: 0; }
 .row-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .status-dot, .priority-dot { width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; background: currentColor; }
 .status-dot { background: #13ad8c; }
-.priority { width: fit-content; display: inline-flex; align-items: center; gap: 7px; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 620; }
-.priority-critical { color: var(--red); background: var(--red-soft); }
+.priority { width: fit-content; display: inline-flex; align-items: center; gap: 7px; padding: 4px 9px; border-radius: 6px; font-size: 14px; font-weight: 640; }
+.priority-critical { color: white; background: var(--red); }
 .priority-critical .priority-dot { border-radius: 1px; transform: rotate(45deg); }
-.priority-urgent { color: var(--amber); background: var(--amber-soft); }
-.priority-soon { color: var(--blue-deep); background: var(--blue-soft); }
+.priority-urgent { color: var(--red); background: #ffe3e7; }
+.priority-soon { color: var(--amber); background: var(--amber-soft); }
 .priority-routine { color: var(--muted); background: var(--canvas); }
 .empty-state { min-height: 170px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px 16px; text-align: center; color: var(--muted); }
 .empty-state strong { display: block; color: var(--ink); margin-bottom: 4px; }

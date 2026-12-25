@@ -1,106 +1,144 @@
 "use client";
 
-import { CalendarDays, ChevronDown, FlaskConical, LayoutGrid, LogOut, Menu, Search, X } from "lucide-react";
+import { ArrowRight, ChevronDown, LayoutGrid, LogOut, Search, X } from "lucide-react";
 import { signOut } from "next-auth/react";
-import { useEffect, useRef } from "react";
-import type { Role } from "../../lib/types";
+import { useEffect, useRef, useState } from "react";
+import type { Patient, Role } from "../../lib/types";
 import { Brand } from "../brand";
-import { navItems, type ViewId } from "./constants";
+import { navItems, stageLabel, type ViewId } from "./constants";
 
 type Props = {
   view: ViewId;
-  setView: (view: ViewId) => void;
+  setView: (view: ViewId, keepSearch?: boolean) => void;
   role: Role;
   displayName: string;
-  dateLabel: string;
+  queueCount: number;
+  patients: Patient[];
   query: string;
   setQuery: (value: string) => void;
-  queueCount: number;
+  onSelect: (patient: Patient) => void;
   modalOpen: boolean;
   children: React.ReactNode;
 };
 
-const desks: ViewId[] = ["overview", "patients", "queue", "triage", "consultation", "pharmacy", "billing", "audit"];
-const more = navItems.filter(item => !desks.includes(item.id)).map(item => item.id);
+const groups: { title: string; views: ViewId[] }[] = [
+  { title: "Patient care", views: ["triage", "consultation", "pharmacy", "billing"] },
+  { title: "Clinic", views: ["appointments", "departments", "services", "users"] },
+  { title: "Reports & settings", views: ["analytics", "audit", "settings"] },
+];
 
-export function AppShell({ view, setView, role, displayName, dateLabel, query, setQuery, queueCount, modalOpen, children }: Props) {
-  const drawer = useRef<HTMLDialogElement>(null);
-  const other = useRef<HTMLDetailsElement>(null);
+function PatientSearch({ patients, query, setQuery, onSelect, view, setView, modalOpen }:
+  Pick<Props, "patients" | "query" | "setQuery" | "onSelect" | "view" | "setView" | "modalOpen">) {
+  const input = useRef<HTMLInputElement>(null);
+  const [focused, setFocused] = useState(false);
+  const showResults = focused && query.trim() && view !== "patients";
+
   useEffect(() => {
-    const screen = matchMedia("(min-width: 1081px)");
-    const closeMenus = () => {
-      drawer.current?.close();
-      if (other.current) other.current.open = false;
+    const find = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.ctrlKey || event.altKey || event.metaKey || modalOpen ||
+        document.querySelector("dialog[open]") || (event.target as Element)?.closest("input, select, textarea, [contenteditable]")) return;
+      event.preventDefault();
+      input.current?.focus();
+      input.current?.select();
     };
-    const dismiss = (event: PointerEvent) => {
-      if (other.current && !other.current.contains(event.target as Node)) other.current.open = false;
-    };
-    screen.addEventListener("change", closeMenus);
-    document.addEventListener("pointerdown", dismiss);
-    return () => {
-      screen.removeEventListener("change", closeMenus);
-      document.removeEventListener("pointerdown", dismiss);
-    };
-  }, []);
+    window.addEventListener("keydown", find);
+    return () => window.removeEventListener("keydown", find);
+  }, [modalOpen]);
 
-  const tab = (id: ViewId) => {
+  function choose(patient: Patient) {
+    setFocused(false);
+    setQuery("");
+    input.current?.focus();
+    onSelect(patient);
+  }
+
+  function viewResults() {
+    setFocused(false);
+    setView("patients", true);
+  }
+
+  return <div className="patient-search" role="search"
+    onFocus={() => setFocused(true)}
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
+    onKeyDown={event => {
+      if (event.key === "Escape") {
+        setQuery("");
+        input.current?.focus();
+      }
+      if (!showResults) return;
+      if (event.key === "Enter" && event.target === input.current && patients.length) {
+        if (patients.length === 1) choose(patients[0]);
+        else viewResults();
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("input, .search-results button"));
+        const next = items.indexOf(event.target as HTMLElement) + (event.key === "ArrowDown" ? 1 : -1);
+        items[(next + items.length) % items.length].focus();
+      }
+    }}>
+    <Search size={19} />
+    <input ref={input} aria-label="Search patients" placeholder="Search patients" title="Find by name, phone, queue number or department"
+      autoComplete="off" type="search" value={query} onChange={event => setQuery(event.target.value)} />
+    {!query && <kbd aria-hidden="true">/</kbd>}
+    {query && <button aria-label="Clear search" onClick={() => { setQuery(""); input.current?.focus(); }}><X size={18} /></button>}
+    {showResults && <div className="search-results">
+      <div aria-live="polite">{patients.length ? `${patients.length} matching ${patients.length === 1 ? "visit" : "visits"}` : "No matching patients"}</div>
+      {patients.slice(0, 5).map(patient =>
+        <button key={patient.visitId ?? patient.id} onClick={() => choose(patient)}>
+          <span><strong>{patient.name}</strong><small>{patient.queueNumber} · {patient.department}</small></span>
+          <span>{stageLabel[patient.stage]}</span>
+        </button>
+      )}
+      {patients.length > 0 && <button className="all-results" onClick={viewResults}>
+        View all results <ArrowRight size={16} />
+      </button>}
+    </div>}
+  </div>;
+}
+
+export function AppShell(props: Props) {
+  const { view, setView, role, displayName, queueCount, modalOpen, children } = props;
+  const menu = useRef<HTMLDialogElement>(null);
+  const primary: ViewId[] = ["overview", "patients", "queue"];
+  const button = (id: ViewId) => {
     const { icon: Icon, label } = navItems.find(item => item.id === id)!;
     return <button key={id} aria-current={view === id ? "page" : undefined} onClick={() => {
-      drawer.current?.close();
-      if (other.current) other.current.open = false;
+      menu.current?.close();
       setView(id);
     }}>
-      <Icon size={17} />{label}
+      <Icon size={19} />{label}
       {id === "queue" && <span className="nav-count">{queueCount}</span>}
     </button>;
   };
 
-  return <div className="app-shell" inert={modalOpen}>
+  return <div className="app-shell" inert={modalOpen} aria-hidden={modalOpen || undefined}>
     <header className="clinic-bar">
       <div className="utility-bar">
-        <button className="menu-button" aria-label="Open navigation" onClick={() => {
-          drawer.current?.showModal();
-          drawer.current?.querySelector<HTMLButtonElement>('[aria-current="page"]')?.focus();
-        }}><Menu size={22} /></button>
-        <Brand />
-        <span className="demo-label"><FlaskConical size={15} />Fictional records only</span>
-        <label className="search">
-          <Search size={18} /><span className="sr-only">Search patients</span>
-          <input type="search" value={query} onChange={event => {
-            setQuery(event.target.value);
-            if (view !== "overview" && view !== "patients") setView("patients");
-          }} placeholder="Search patients, queue or department" />
-          <span className="search-short" aria-hidden="true">Search patients</span>
-        </label>
-        <span className="top-date"><CalendarDays size={16} />{dateLabel}</span>
+        <button className="home-link" aria-label="CareFlow home" onClick={() => setView("overview")}><Brand /></button>
+        <nav className="primary-nav" aria-label="Main navigation">
+          {primary.map(button)}
+          <button aria-haspopup="dialog" className={!primary.includes(view) ? "selected" : ""} onClick={() => menu.current?.showModal()}>
+            <LayoutGrid size={19} />More<ChevronDown size={15} />
+          </button>
+        </nav>
+        <PatientSearch {...props} />
         <span className="avatar" aria-hidden="true">{displayName.replace(/^Dr\. /, "").split(" ").map(part => part[0]).join("").slice(0,2)}</span>
-        <div className="staff-identity"><strong>{displayName}</strong><small>{role}</small></div>
-        <button className="logout" aria-label="Sign out" title="Sign out" onClick={() => void signOut({ callbackUrl: "/sign-in" })}><LogOut size={18} /></button>
+        <div className="staff-identity"><strong>{displayName}</strong><small>{role} · Demo</small></div>
+        <button className="logout" aria-label="Sign out" title="Sign out" onClick={() => void signOut({ callbackUrl: "/sign-in" })}><LogOut size={19} /></button>
       </div>
-      <nav className="desk-tabs" aria-label="Workspaces">
-        {desks.map(tab)}
-        <details ref={other} onKeyDown={event => {
-          if (event.key === "Escape") {
-            event.currentTarget.open = false;
-            event.currentTarget.querySelector("summary")?.focus();
-          }
-        }} onBlur={event => {
-          if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-        }}>
-          <summary className={more.includes(view) ? "selected" : ""}><LayoutGrid size={16} />More <ChevronDown size={14} /></summary>
-          <div className="more-desks">{more.map(tab)}</div>
-        </details>
-      </nav>
     </header>
-    <dialog ref={drawer} className="mobile-nav" aria-label="Choose a workspace" onClick={event => {
-      if (event.target === drawer.current && event.clientX > event.currentTarget.offsetWidth) drawer.current?.close();
-    }}>
-      <div className="mobile-nav-head">
-        <Brand />
-        <button className="icon-button" aria-label="Close navigation" onClick={() => drawer.current?.close()}><X size={19} /></button>
+    <dialog ref={menu} className="workspace-menu" aria-labelledby="workspace-title"
+      onClick={event => { if (event.target === menu.current) menu.current.close(); }}>
+      <div>
+        <header>
+          <h2 id="workspace-title">More workspaces</h2>
+          <button className="icon-button" aria-label="Close navigation" onClick={() => menu.current?.close()}><X size={20} /></button>
+        </header>
+        <nav aria-label="Workspaces">
+          {groups.map(group => <section key={group.title}><h3>{group.title}</h3>{group.views.map(button)}</section>)}
+        </nav>
       </div>
-      <p>{displayName} · {role}</p>
-      <nav aria-label="Workspaces">{desks.map(tab)}{more.map(tab)}</nav>
     </dialog>
     <main className="content">{children}</main>
   </div>;

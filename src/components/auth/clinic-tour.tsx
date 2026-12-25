@@ -12,10 +12,9 @@ const stops = [
   ["Discharge", "Your visit closes and you leave with your follow-up plan.", DoorOpen],
 ] as const;
 
-export function ClinicMap({ stop, onSelect, counts }: {
+function ClinicMap({ stop, onSelect }: {
   stop: number;
   onSelect: (index: number) => void;
-  counts?: number[];
 }) {
   const map = useRef<HTMLDivElement>(null);
   const scene = useRef<ReturnType<typeof import("./clinic-scene").mountClinic>>(null);
@@ -46,10 +45,9 @@ export function ClinicMap({ stop, onSelect, counts }: {
       <div ref={map} className="clinic-map">
         <canvas aria-hidden="true" />
         {stops.map(([label, , Icon], index) => (
-          <button key={label} className="map-pin" aria-label={counts ? `${label}, ${counts[index]} ${counts[index] === 1 ? "visit" : "visits"}` : `Stop ${index + 1} of 6, ${label}`}
+          <button key={label} className="map-pin" aria-label={`Stop ${index + 1} of 6, ${label}`}
             aria-pressed={stop === index} onClick={() => onSelect(index)}>
             <span>{index + 1}</span><Icon aria-hidden="true" /><b>{label}</b>
-            {counts && <strong>{counts[index]}</strong>}
           </button>
         ))}
       </div>

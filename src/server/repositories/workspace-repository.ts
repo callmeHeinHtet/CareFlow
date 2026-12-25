@@ -66,6 +66,7 @@ export async function getWorkspaceSnapshot(
         departmentId: visit.department.id,
         stage: visit.stage.toLowerCase() as Stage,
         priority: visit.priority.toLowerCase() as Priority,
+        arrivedAt: visit.arrivedAt,
         arrival: visit.arrivedAt.slice(11, 16),
         symptoms: visit.symptoms,
         vitals: visit.triage
