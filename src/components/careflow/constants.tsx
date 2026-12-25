@@ -41,7 +41,7 @@ export const priorityLabel: Record<Priority, string> = { critical: "Critical", u
 export type ViewId = (typeof navItems)[number]["id"];
 export const viewCopy: Record<ViewId, { title: string; detail: string }> = {
   overview: { title: "Operations overview", detail: "Today’s clinic activity at a glance." },
-  appointments: { title: "Appointments", detail: "Review today’s scheduled visits and arrival status." },
+  appointments: { title: "Appointments", detail: "Arrivals and current stages for registered visits." },
   patients: { title: "Patients", detail: "Fictional records · select a patient to inspect their journey." },
   queue: { title: "Patient Queue", detail: "Priority-sorted patients currently moving through OPD." },
   triage: { title: "OPD Schedule", detail: "Today’s outpatient flow and triage schedule." },
@@ -50,9 +50,9 @@ export const viewCopy: Record<ViewId, { title: string; detail: string }> = {
   billing: { title: "Billing", detail: "Review line items, then mark the visit paid to discharge the patient." },
   services: { title: "Services", detail: "Clinic services and current availability." },
   audit: { title: "Daily Summary", detail: "A concise record of today’s operational activity." },
-  analytics: { title: "Analytics", detail: "Operational performance across the current shift." },
+  analytics: { title: "Analytics", detail: "Visit, pharmacy and audit activity." },
   users: { title: "Users & Roles", detail: "Staff access and role assignments." },
   departments: { title: "Departments", detail: "Department staffing and utilization." },
-  settings: { title: "Settings", detail: "CareFlow workspace preferences." },
+  settings: { title: "Settings", detail: "Current access and record policies." },
 };
 export { Activity, ShieldCheck };

@@ -1,61 +1,93 @@
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  CheckCircle2,
-  Clock3,
-  MoreVertical,
-  PackageSearch,
-  SlidersHorizontal,
-  UserRound,
-  UsersRound,
-} from "lucide-react";
+import { useState } from "react";
+import { ArrowUpRight, ChevronRight, History, PackageSearch, Plus, UsersRound, X } from "lucide-react";
 import type { DemoState, Patient } from "../../lib/types";
-import { stageLabel } from "./constants";
+import { ClinicMap } from "../auth/clinic-tour";
+import { stageLabel, stageOrder } from "./constants";
+import { EmptyState, PriorityBadge } from "./ui";
 
-export function OverviewView({ data, queue, onView, onSelect }: { data: DemoState; queue: Patient[]; onView: (view: "queue" | "pharmacy" | "audit") => void; onSelect: (patient: Patient) => void }) {
-  const seen = data.patients.filter((patient) => ["pharmacy", "billing", "discharged"].includes(patient.stage)).length;
-  const lowStock = data.inventory.filter((medicine) => medicine.stock <= medicine.reorderAt).length;
-  const priorityCases = data.patients.filter((patient) => ["urgent", "critical"].includes(patient.priority) && patient.stage !== "discharged").length;
-  const departmentLoad = data.departments.map((department) => [department.name, data.patients.filter((patient) => patient.department === department.name && patient.stage !== "discharged").length, department.capacity] as const);
-  const metrics = [
-    { label: "Total patients", value: data.patients.length, note: "Today", Icon: UsersRound },
-    { label: "Waiting now", value: queue.length, note: "In queue", Icon: UserRound },
-    { label: "Seen today", value: seen, note: "Completed visits", Icon: CheckCircle2 },
-    { label: "Priority cases", value: priorityCases, note: "Urgent or critical", Icon: Clock3 },
-  ];
+type Props = {
+  data: DemoState;
+  patients: Patient[];
+  onView: (view: "queue" | "pharmacy" | "audit" | "departments") => void;
+  onSelect: (patient: Patient) => void;
+  onRegister?: () => void;
+};
+const station = (patient: Patient) => patient.stage === "waiting" ? "registration" : patient.stage;
+const urgent = (p: Patient) => ["urgent", "critical"].includes(p.priority) && p.stage !== "discharged";
 
+export function OverviewView({ data, patients, onView, onSelect, onRegister }: Props) {
+  const [filter, setFilter] = useState<typeof stageOrder[number] | "all" | "priority">("all");
+  const active = data.patients.filter(patient => patient.stage !== "discharged");
+  const lowStock = data.inventory.filter(item => item.stock <= item.reorderAt);
+  const shown = patients.filter(patient => filter === "all" || (filter === "priority" ? urgent(patient) : station(patient) === filter));
+  const counts = stageOrder.map(stage => patients.filter(patient => station(patient) === stage).length);
+  const title = filter === "all" ? "Visit board" : filter === "priority" ? "Priority visits" : filter === "registration" ? "Reception" : stageLabel[filter];
+  const current = stageOrder.findIndex(stage => stage === filter);
   return <>
-    <section className="dashboard-heading">
-      <div><h1>Operations overview</h1><p>{new Intl.DateTimeFormat("en-GB", { dateStyle: "full" }).format(new Date(data.generatedAt))} <span /> Day shift · 07:00–13:00</p></div>
-      <button className="secondary-button" onClick={() => onView("audit")}>View activity <ArrowUpRight size={14} /></button>
-    </section>
-
-    <section className="dashboard-metrics" aria-label="Current operations">
-      {metrics.map(({ label, value, note, Icon }) => <article className="dashboard-metric" key={label}><span className="metric-icon"><Icon size={20} /></span><div><p>{label}</p><strong>{value}</strong><small>{note}</small></div></article>)}
-    </section>
-
-    <div className="dashboard-layout">
-      <section className="queue-directory">
-        <header className="directory-head"><div><h2>Patient queue</h2><p>Current outpatient visits</p></div><div className="directory-actions"><button className="secondary-button" onClick={() => onView("queue")}><SlidersHorizontal size={14} />Open queue</button></div></header>
-        <div className="directory-columns" aria-hidden="true"><span>Token no.</span><span>Patient</span><span>Age / sex</span><span>Department</span><span>Status</span><span>Arrived</span><span /></div>
-        <div className="directory-rows">
-          {data.patients.map((patient) => <button className="directory-row" key={patient.id} onClick={() => onSelect(patient)}>
-            <span className="token-number">{patient.queueNumber.replace("Q-", "OPD-")}</span>
-            <span className="directory-patient"><strong>{patient.name}</strong><small>{patient.phone}</small></span>
-            <span>{patient.age} / {patient.sex}</span>
-            <span>{patient.department}</span>
-            <span><i className={`stage-tag stage-${patient.stage}`}>{patient.stage === "waiting" ? "Waiting" : stageLabel[patient.stage]}</i></span>
-            <span className="mono">{patient.arrival}</span>
-            <span className="row-menu" aria-hidden="true"><MoreVertical size={16} /></span>
-          </button>)}
+    <div className="masthead">
+      <div><h1>Operations overview</h1>
+        <p className="masthead-detail">{active.length} active visits · Select a station to see its patients.</p>
+      </div>
+      <div className="row-actions">
+        <button className="secondary-button" onClick={() => onView("queue")}>Open queue <ArrowUpRight size={16} /></button>
+        {onRegister && <button className="primary-button" onClick={onRegister}><Plus size={17} />Register patient</button>}
+      </div>
+    </div>
+    <div className="floor-board">
+      <section className="floor-plan" aria-label="Filter visits by station">
+        <ClinicMap stop={current} counts={counts} onSelect={index => setFilter(current === index ? "all" : stageOrder[index])} />
+        <div className="floor-filters">
+          <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All visits <span>{patients.length}</span></button>
+          <button aria-pressed={filter === "priority"} onClick={() => setFilter("priority")}>Priority <span>{patients.filter(urgent).length}</span></button>
+          <button aria-pressed={filter === "discharged"} onClick={() => setFilter("discharged")}>Discharged <span>{counts.at(-1)}</span></button>
         </div>
-        <footer className="directory-foot"><span>Showing {data.patients.length} visits</span><button className="text-button" onClick={() => onView("queue")}>View full queue <ArrowUpRight size={13} /></button></footer>
       </section>
 
-      <aside className="overview-rail">
-        <section className="rail-panel attention-panel"><header><h2>Needs attention</h2></header><button onClick={() => onView("queue")}><span className="rail-icon critical"><Clock3 size={16} /></span><span><strong>High waiting time</strong><small>{queue.length} patients are waiting</small></span><ArrowUpRight size={14} /></button><button onClick={() => onView("pharmacy")}><span className="rail-icon warning"><PackageSearch size={16} /></span><span><strong>Low stock alert</strong><small>{lowStock} medicines need review</small></span><ArrowUpRight size={14} /></button><button onClick={() => onView("audit")}><span className="rail-icon neutral"><AlertTriangle size={16} /></span><span><strong>Review recent activity</strong><small>{data.audit.length} audit events recorded</small></span><ArrowUpRight size={14} /></button></section>
-        <section className="rail-panel capacity-panel"><header><h2>Capacity overview</h2><span>Live</span></header>{departmentLoad.map(([name, used, total]) => <div className="rail-capacity" key={name}><div><strong>{name}</strong><span>{used} / {total}</span></div><div><span style={{ width: `${Math.min(100, (used / Math.max(total, 1)) * 100)}%` }} /></div></div>)}</section>
-      </aside>
+      <div className="clipboard">
+        <div className="clip" aria-hidden="true"><i /></div>
+        <div className="chart-paper">
+          <div className="chart-title">
+            <h2>{title} <span>{shown.length}</span></h2>
+            {filter === "all" ? <span className="chart-label">Outpatient</span> :
+              <button className="text-button" onClick={() => setFilter("all")}><X size={14} />Clear filter</button>}
+          </div>
+          <div className="chart-records">
+            {shown.length ? shown.map(patient => (
+              <button className="visit" key={patient.visitId ?? patient.id} onClick={() => onSelect(patient)}>
+                <span className="chart-token">{patient.queueNumber}<small>{patient.arrival}</small></span>
+                <span className="chart-patient"><strong>{patient.name}</strong><small>{patient.department} · {patient.age} / {patient.sex}</small></span>
+                <span className="chart-status">
+                  <PriorityBadge priority={patient.priority} />
+                  <small>{stageLabel[patient.stage]}</small>
+                </span>
+                <ChevronRight size={16} />
+              </button>
+            )) : <EmptyState text="No visits match this selection." />}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div className="desk-notes">
+      <section className="work-surface capacity-panel">
+        <div className="surface-heading"><h2>Clinic capacity</h2>
+          <button className="text-button" onClick={() => onView("departments")}>Departments <ArrowUpRight size={15} /></button>
+        </div>
+        <div className="capacity-rows">
+          {data.departments.map(({id,name,capacity}) => {
+            const used = active.filter(patient => patient.department === name).length;
+            return <div className="capacity-row" key={id}>
+              <span>{name}</span><span className="mono">{used} / {capacity}</span>
+              <progress aria-label={name} max={Math.max(1,capacity)} value={used} />
+            </div>;
+          })}
+        </div>
+      </section>
+      <div className="handoff-notes">
+        <button onClick={() => onView("pharmacy")}><PackageSearch /><span>Low stock<small>{lowStock.length ? lowStock.map(item => item.name).join(", ") : "No stock warnings"}</small></span><ArrowUpRight size={17}/></button>
+        <button onClick={() => onView("audit")}><History /><span>Activity log<small>{data.audit.length} recent events</small></span><ArrowUpRight size={17} /></button>
+        <button onClick={() => onView("queue")}><UsersRound /><span>Patient queue<small>{active.filter(patient=>["waiting","triage"].includes(patient.stage)).length} waiting for triage</small></span><ArrowUpRight size={17} /></button>
+      </div>
     </div>
   </>;
 }

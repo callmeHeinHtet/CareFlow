@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, Download, Plus } from "lucide-react";
 import type { Patient } from "../../lib/types";
-import { Masthead, PriorityBadge } from "./ui";
+import { EmptyState, Masthead, PriorityBadge } from "./ui";
 
 type PatientFilter = "all" | "active" | "review";
 
@@ -27,17 +27,24 @@ export function PatientsView({ patients, query, onSelect, onRegister, canRegiste
   };
 
   return <>
-    <Masthead title="Patients" detail={`${filtered.length} records · select a patient to inspect their journey.`} action={<div className="row-actions"><button className="secondary-button" onClick={exportList}><Download size={16} />Export CSV</button>{canRegister && <button className="primary-button" onClick={onRegister}><Plus size={16} />Add patient</button>}</div>} />
+    <Masthead title="Patients" detail="Select a patient to review their visit and care history." action={<div className="row-actions"><button className="secondary-button" onClick={exportList}><Download size={16} />Export CSV</button>{canRegister && <button className="primary-button" onClick={onRegister}><Plus size={16} />Add patient</button>}</div>} />
     <div className="filter-bar" role="group" aria-label="Filter patients">
-      <span className="filter-label">Showing</span>
       <button className={`filter-chip ${filter === "all" ? "active" : ""}`} aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All patients <span>{patients.length}</span></button>
       <button className={`filter-chip ${filter === "active" ? "active" : ""}`} aria-pressed={filter === "active"} onClick={() => setFilter("active")}>Active visits <span>{patients.filter((patient) => patient.stage !== "discharged").length}</span></button>
       <button className={`filter-chip ${filter === "review" ? "active" : ""}`} aria-pressed={filter === "review"} onClick={() => setFilter("review")}>Needs review <span>{patients.filter((patient) => patient.priority === "critical" || patient.priority === "urgent").length}</span></button>
-      {query && <span className="muted">Search: “{query}”</span>}
+      {query && <span className="muted">Matching “{query}”</span>}
     </div>
-    <section className="work-surface patient-table">
-      <div className="table-head"><span>Queue</span><span>Patient</span><span>Priority</span><span>Stage</span><span /></div>
-      {filtered.length ? filtered.map((patient) => <button className="patient-row" key={patient.id} onClick={() => onSelect(patient)}><span className="mono queue-number">{patient.queueNumber}</span><span><strong>{patient.name}</strong><small>{patient.age} · {patient.sex} · {patient.department}</small></span><PriorityBadge priority={patient.priority} /><span className="row-stage">{patient.stage === "waiting" ? "Registration" : patient.stage}</span><ArrowRight size={16} /></button>) : <div className="empty-state">No patients match this view.</div>}
+    <section className="patient-files" aria-label="Patient files">
+      {filtered.length ? filtered.map(patient => (
+        <button className={`patient-row stage-${patient.stage}`} key={patient.visitId ?? patient.id} onClick={() => onSelect(patient)}>
+          <span className="file-tab mono">{patient.queueNumber}</span>
+          <span className="file-paper">
+            <span className="file-heading"><strong>{patient.name}</strong><ArrowRight size={17} /></span>
+            <span className="file-demo">{patient.age} years · {patient.sex} · {patient.department}</span>
+            <span className="file-state"><PriorityBadge priority={patient.priority} /><span>{patient.stage}</span></span>
+          </span>
+        </button>
+      )) : <EmptyState text="No patients match these filters." />}
     </section>
   </>;
 }

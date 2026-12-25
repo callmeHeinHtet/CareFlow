@@ -4,6 +4,8 @@ CareFlow is a portfolio-grade hospital operations workstation. It demonstrates a
 
 CareFlow uses fictional records only. It is not certified for clinical use and must never receive real patient data.
 
+At sign-in, choose any of the six numbered stops to explore the clinic without a staff account. The model uses Three.js geometry and loads separately from the sign-in form. The same controls work as a directory when WebGL is unavailable. After sign-in, select a station in the overview to filter visits, then open a patient to see their progress.
+
 ## Local setup
 
 Requirements: Node.js 24+, npm, and Docker Desktop.

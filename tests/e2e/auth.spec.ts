@@ -95,6 +95,16 @@ test("invited staff complete secure authentication and the multi-role patient jo
   await expect(page).toHaveURL(/\/sign-in(?:\?|$)/);
   await enrollAndEnter(page, "reception@careflow.test", "Aye Aye", "Reception");
 
+  const stations = page.getByRole("region", { name: "Filter visits by station" });
+  await stations.getByRole("button", { name: /Triage/ }).click();
+  await expect(page.locator(".visit")).toHaveCount(1);
+  await expect(page.locator(".visit")).toContainText("Ko Min Htet");
+  await page.getByRole("searchbox").fill("OPD-018");
+  await expect(page.getByText("No visits match this selection.")).toBeVisible();
+  await stations.getByRole("button", { name: /All visits/ }).click();
+  await expect(page.locator(".visit")).toContainText("May Thiri Aung");
+  await page.getByRole("searchbox").clear();
+
   await page.getByRole("button", { name: "Patients", exact: true }).click();
   await page.getByRole("button", { name: "Add patient" }).click();
   await page.getByLabel("First name").fill("E2E");

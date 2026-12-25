@@ -1,0 +1,81 @@
+/* Arrival log and fee schedule */
+.log-tabs, .fee-group h3, .policy-lock, .roster-tools, .roster-tools label, .staff-badges header,
+.staff-badges li > div, .staff-badges footer { display:flex; align-items:center; gap:10px; }
+.log-tabs { padding-inline:var(--inset); flex-wrap:wrap; gap:0 18px; }
+.log-tabs button { min-height:46px; font-weight:620; color:var(--muted); border-bottom:3px solid transparent; }
+.log-tabs button[aria-pressed=true], .log-tabs button:hover { color:var(--blue); border-color:currentColor; }
+.log-tabs .mono { margin-left:4px; font-size:12px; }
+.arrival-log { padding-inline:var(--inset); }
+.arrival-log li { display:grid; align-items:center; grid-template-columns:76px 1fr auto; column-gap:21px; }
+.arrival-log time { position:relative; border-right:2px solid var(--line); height:100%; display:flex; align-items:center; color:var(--muted); }
+.arrival-log time::after {
+  content:""; position:absolute; right:-6px; width:10px; height:10px; border-radius:50%;
+  background:var(--station,var(--blue)); box-shadow:0 0 0 3px var(--paper);
+}
+.arrival-log li > div { padding:14px 0; }
+.arrival-log li + li > div { border-top:1px solid var(--line); }
+.arrival-log li > span { font-size:13px; font-weight:590; }
+.arrival-log small, .fee-group small, .staff-badges small { display:block; margin-top:3px; }
+.fee-group h3 { padding:13px var(--inset); background:var(--blue-soft); color:var(--blue-deep); }
+.fee-group:last-child h3 { background:var(--mint-soft); color:var(--mint); }
+.fee-group dl { padding-inline:var(--inset); }
+.fee-group dl > div {
+  display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px 24px; padding:16px 0;
+}
+.fee-group dl > div + div { border-top:1px dashed #bdcde0; }
+.fee-group dd { font-size:14px; font-weight:600; }
+
+/* Staff passes */
+.roster-tools { justify-content:space-between; flex-wrap:wrap; color:var(--muted); }
+.roster-tools label { background:var(--paper); border:1px solid #b3c6dc; border-radius:9px; width:min(100%,345px); padding:0 14px; }
+.roster-tools label:focus-within { outline:2px solid var(--blue); }
+.roster-tools input { flex:1; min-width:0; min-height:44px; outline:0; color:var(--ink); }
+.staff-badges { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,298px),1fr)); gap:20px; }
+.staff-badges li { display:flex; flex-direction:column; }
+.staff-badges header { justify-content:space-between; background:var(--ink); color:white; padding:14px 18px; font-weight:650; border-radius:7px 7px 0 0; }
+.staff-badges footer, .unit-roster + .unit-roster, .report-line + .report-line, .policy-row + .policy-row { border-top:1px solid var(--line); }
+.staff-badges header .mono { font-size:12px; font-weight:450; }
+.staff-badges li > div { gap:16px; padding:22px 18px; flex:1; }
+.staff-badges li > div > span {
+  display:grid; place-items:center; width:58px; height:66px; flex:none; border-radius:8px;
+  font-size:21px; font-weight:680; color:var(--blue-deep); background:var(--blue-soft);
+}
+.staff-badges li:nth-child(even) > div > span { background:var(--mint-soft); color:var(--mint); }
+.staff-badges footer { padding:10px 18px; font-size:13px; font-weight:600; color:var(--muted); }
+.staff-badges footer[data-active=true] { color:var(--mint); }
+.staff-badges footer::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
+
+/* Staffing sheets, activity report and policies */
+.unit-roster, .report-line, .policy-row {
+  display:grid; align-items:center; gap:14px 20px; padding:20px var(--inset);
+}
+.unit-roster { grid-template-columns:52px 1fr minmax(160px,32%); }
+.unit-roster h3, .report-line h3, .policy-row h3 { font-size:16px; margin-bottom:4px; }
+.unit-roster > span { display:grid; place-items:center; min-height:45px; border-radius:7px; background:var(--blue-soft); color:var(--blue-deep); font-weight:650; }
+.load-track { border-radius:3px; height:7px; background:var(--canvas); overflow:hidden; margin:7px 0; }
+.load-track > span { display:block; height:100%; background:var(--blue); }
+.report-line { grid-template-columns:1fr 1.4fr 145px; }
+.report-line .mono { text-align:right; font-size:13px; }
+.report-line .load-track { height:19px; }
+.report-line .load-track > span { background:var(--mint); }
+.report-line:nth-of-type(2) .load-track > span { background:var(--red); }
+.report-line:nth-of-type(3) .load-track > span { background:var(--amber); }
+.policy-row { grid-template-columns:auto minmax(0,1fr); align-items:start; }
+.policy-row svg { width:42px; height:42px; padding:10px; background:var(--mint-soft); border-radius:9px; color:var(--mint); }
+.policy-row p { max-width:68ch; }
+
+@container (max-width:600px) {
+  .unit-roster { grid-template-columns:52px 1fr; }
+  .unit-roster > :last-child { grid-column:2; }
+  .report-line { grid-template-columns:1fr; gap:6px; }
+  .report-line .mono { text-align:left; }
+}
+@container (max-width:450px) {
+  .log-tabs { gap:0 12px; font-size:13px; }
+  .arrival-log li { grid-template-columns:59px 1fr; column-gap:15px; }
+  .arrival-log time { grid-row:span 2; font-size:13px; }
+  .arrival-log li > div { padding-bottom:2px; }
+  .arrival-log li > span { grid-column:2; padding-bottom:14px; color:var(--blue-deep); }
+  .fee-group dl > div { grid-template-columns:1fr; }
+  .policy-row { column-gap:12px; }
+}

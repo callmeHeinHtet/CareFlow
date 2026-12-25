@@ -1,127 +1,147 @@
+import { useState } from "react";
 import {
-  Activity,
-  Building2,
-  CalendarCheck2,
-  CheckCircle2,
-  Clock3,
-  Database,
-  Settings2,
-  ShieldCheck,
-  Stethoscope,
-  UsersRound,
+  Database, FileCheck2, FlaskConical, KeyRound, ListOrdered,
+  LockKeyhole, Search, ShieldCheck, Stethoscope,
 } from "lucide-react";
 import type { DemoState } from "../../lib/types";
-import type { ViewId } from "./constants";
 import { stageLabel, viewCopy } from "./constants";
 import { EmptyState, Masthead } from "./ui";
 
-type ReferenceView = "appointments" | "services" | "analytics" | "users" | "departments" | "settings";
-type SectionData = { Icon: typeof Activity; stats: [string, string][]; rows: [string, string, string, string][] };
+type Props = { data: DemoState };
 
-function percentage(value: number, total: number) {
-  return total ? `${Math.round((value / total) * 100)}%` : "0%";
-}
-
-function sectionData(view: ReferenceView, data: DemoState): SectionData {
-  const completed = data.patients.filter((patient) => patient.stage === "discharged").length;
-  const activeStaff = data.staff.filter((member) => member.status === "ACTIVE");
-  const doctors = activeStaff.filter((member) => member.role === "Doctor");
-
-  if (view === "appointments") {
-    const checkedIn = data.patients.filter((patient) => patient.stage !== "discharged").length;
-    return {
-      Icon: CalendarCheck2,
-      stats: [["Visits today", String(data.patients.length)], ["In clinic", String(checkedIn)], ["Completed", String(completed)]],
-      rows: [...data.patients].sort((a, b) => a.arrival.localeCompare(b.arrival)).map((patient) => [patient.arrival, patient.name, patient.department, stageLabel[patient.stage]]),
-    };
-  }
-
-  if (view === "services") {
-    const labCount = data.services.filter((service) => service.type === "LAB").length;
-    return {
-      Icon: Activity,
-      stats: [["Active services", String(data.services.length)], ["Laboratory", String(labCount)], ["Consultation", String(data.services.length - labCount)]],
-      rows: data.services.map((service) => [service.name, service.code, service.department ?? "All departments", `${service.unitPrice.toLocaleString()} MMK`]),
-    };
-  }
-
-  if (view === "analytics") {
-    const activeVisits = data.patients.length - completed;
-    const priorityCases = data.patients.filter((patient) => ["urgent", "critical"].includes(patient.priority)).length;
-    const lowStock = data.inventory.filter((item) => item.stock <= item.reorderAt).length;
-    return {
-      Icon: Activity,
-      stats: [["Visits loaded", String(data.patients.length)], ["Completed", String(completed)], ["Completion rate", percentage(completed, data.patients.length)]],
-      rows: [
-        ["Patient throughput", `${completed} completed visits`, percentage(completed, data.patients.length), `${activeVisits} active`],
-        ["Priority workload", `${priorityCases} urgent or critical`, percentage(priorityCases, data.patients.length), "Current queue"],
-        ["Inventory health", `${lowStock} low-stock items`, `${data.inventory.length} medicines`, lowStock ? "Review needed" : "Healthy"],
-        ["Audit coverage", `${data.audit.length} recent events`, "Append-only", "Protected"],
-      ],
-    };
-  }
-
-  if (view === "users") {
-    return {
-      Icon: UsersRound,
-      stats: [["Staff profiles", String(data.staff.length)], ["Active staff", String(activeStaff.length)], ["Administrators", String(data.staff.filter((member) => member.role === "Admin").length)]],
-      rows: data.staff.map((member) => [member.displayName, member.role, member.department ?? "Cross-department", member.status === "ACTIVE" ? "Active" : member.status === "ON_LEAVE" ? "On leave" : "Ended"]),
-    };
-  }
-
-  if (view === "departments") {
-    return {
-      Icon: Building2,
-      stats: [["Departments", String(data.departments.length)], ["Active doctors", String(doctors.length)], ["Visits today", String(data.patients.length)]],
-      rows: data.departments.map((department) => {
-        const departmentDoctors = doctors.filter((member) => member.department === department.name).length;
-        const departmentVisits = data.patients.filter((patient) => patient.department === department.name).length;
-        return [department.name, `${departmentDoctors} doctors`, `${departmentVisits} visits`, `Capacity ${department.capacity}`];
-      }),
-    };
-  }
-
-  return {
-    Icon: Settings2,
-    stats: [["Workspace", "CareFlow"], ["Database", "PostgreSQL"], ["Audit", "Append-only"]],
-    rows: [
-      ["Authentication", "Invite-only access", "MFA enforced", "Configured"],
-      ["Patient data", "Server-authoritative", "Version protected", "Active"],
-      ["Queue ordering", "Priority then arrival", "Optimistic locking", "Active"],
-      ["Clinical audit", "Immutable event history", `${data.audit.length} recent events`, "Protected"],
-    ],
+function Appointments({ data: { patients } }: Props) {
+  const [filter, setFilter] = useState<"All visits" | "In clinic" | "Discharged">("All visits");
+  const visits = [...patients].sort((a, b) => a.arrival.localeCompare(b.arrival));
+  const lists = {
+    "All visits": visits,
+    "In clinic": visits.filter(p => p.stage !== "discharged"),
+    Discharged: visits.filter(p => p.stage === "discharged"),
   };
-}
+  const shown = lists[filter];
 
-export function ReferenceSectionView({ view, data }: { view: ReferenceView; data: DemoState }) {
-  const section = sectionData(view, data);
-  const copy = viewCopy[view as ViewId];
-  const Icon = section.Icon;
-
-  return <>
-    <Masthead title={copy.title} detail={copy.detail} action={<span className="status-label"><CheckCircle2 size={14} />Database synced</span>} />
-    <div className="section-stat-grid">
-      {section.stats.map(([label, value]) => <article className="section-stat" key={label}><span><Icon size={16} />{label}</span><strong>{value}</strong></article>)}
+  return <section className="work-surface">
+    <header className="surface-heading"><h2>Arrival log</h2><span>Time in UTC</span></header>
+    <div className="log-tabs" role="group" aria-label="Filter visits">
+      {(Object.keys(lists) as (keyof typeof lists)[]).map(label =>
+        <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>
+          {label} <span className="mono">{lists[label].length}</span>
+        </button>)}
     </div>
-    <section className="work-surface reference-section">
-      <header><div><h2>{view === "appointments" ? "Today’s registered visits" : `${copy.title} overview`}</h2><p>Current persisted workspace information</p></div><span><Database size={14} />Live data</span></header>
-      {section.rows.length ? <div className="reference-table">
-        {section.rows.map((row) => <div className="reference-row" key={row.join("-")}>
-          <span className="reference-row-icon"><Icon size={15} /></span>
-          {row.map((cell, index) => index === 0 ? <strong key={cell}>{cell}</strong> : <span key={`${cell}-${index}`}>{cell}</span>)}
-        </div>)}
-      </div> : <EmptyState text="No persisted records are available for this section yet." />}
-    </section>
+    {shown.length ? <ol className="arrival-log">
+      {shown.map(p => <li key={p.visitId ?? p.id} className={`stage-${p.stage}`}>
+        <time className="mono">{p.arrival}</time>
+        <div><strong>{p.name}</strong><small>{p.queueNumber} · {p.department}</small></div>
+        <span>{stageLabel[p.stage]}</span>
+      </li>)}
+    </ol> : <EmptyState text="No visits in this group." />}
+  </section>;
+}
+
+function Services({ data: { services } }: Props) {
+  return <section className="work-surface">
+    <header className="surface-heading"><h2>Fee schedule</h2><span>{services.length} active services</span></header>
+    {(["CONSULTATION", "LAB"] as const).map(type => {
+      const group = services.filter(service => service.type === type);
+      const Icon = type === "LAB" ? FlaskConical : Stethoscope;
+      return <section key={type} className="fee-group">
+        <h3><Icon size={18} />{type === "LAB" ? "Laboratory" : "Consultation"} ({group.length})</h3>
+        <dl>{group.map(service => <div key={service.id}>
+          <dt><strong>{service.name}</strong><small>{service.code} · {service.department ?? "All departments"}</small></dt>
+          <dd className="mono">{service.unitPrice.toLocaleString()} MMK</dd>
+        </div>)}</dl>
+      </section>;
+    })}
+  </section>;
+}
+
+function Staff({ data: { staff } }: Props) {
+  const [search, setSearch] = useState("");
+  const matches = staff.filter(member =>
+    [member.displayName, member.role, member.department ?? "Cross-department", member.employeeNumber]
+      .join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  const statuses = { ACTIVE: "Active", ON_LEAVE: "On leave", ENDED: "Ended" };
+
+  return <>
+    <div className="roster-tools">
+      <label><Search size={17} /><input type="search" aria-label="Find staff" placeholder="Name, role, department or ID" value={search} onChange={e => setSearch(e.target.value)} /></label>
+      <span aria-live="polite">{matches.length} of {staff.length} staff · {staff.filter(m => m.status === "ACTIVE").length} active · {staff.filter(m => m.role === "Admin").length} admin</span>
+    </div>
+    {matches.length ? <ul className="staff-badges">
+      {matches.map(member => <li className="work-surface" key={member.id}>
+        <header><span>{member.role}</span><span className="mono">{member.employeeNumber}</span></header>
+        <div>
+          <span aria-hidden="true">{member.displayName.replace(/^Dr\.\s*/, "").split(/\s+/).slice(0, 2).map(word => word[0]).join("")}</span>
+          <div><h2>{member.displayName}</h2><small>{member.department ?? "Cross-department"}</small></div>
+        </div>
+        <footer data-active={member.status === "ACTIVE"}>{statuses[member.status]}</footer>
+      </li>)}
+    </ul> : <EmptyState text="No matching staff profiles." />}
   </>;
 }
 
-export function DoctorRosterView({ data }: { data: DemoState }) {
-  const waiting = data.patients.filter((patient) => ["waiting", "triage", "consultation"].includes(patient.stage)).length;
-  const doctors = data.staff.filter((member) => member.role === "Doctor" && member.status === "ACTIVE");
-  const coveredDepartments = new Set(doctors.map((doctor) => doctor.department).filter(Boolean)).size;
-  return <>
-    <Masthead title="Doctor roster" detail="Active doctor profiles and their assigned departments." action={<span className="status-label"><Stethoscope size={14} />{doctors.length} active</span>} />
-    <div className="section-stat-grid"><article className="section-stat"><span><Stethoscope size={16} />Active doctors</span><strong>{doctors.length}</strong></article><article className="section-stat"><span><UsersRound size={16} />Patients in flow</span><strong>{waiting}</strong></article><article className="section-stat"><span><ShieldCheck size={16} />Departments covered</span><strong>{coveredDepartments}</strong></article></div>
-    <section className="work-surface reference-section"><header><div><h2>Clinical staff directory</h2><p>Persisted active doctor assignments</p></div><span><Clock3 size={14} />Current</span></header>{doctors.length ? <div className="reference-table">{doctors.map((doctor) => <div className="reference-row" key={doctor.id}><span className="reference-row-icon"><Stethoscope size={15} /></span><strong>{doctor.displayName}</strong><span>{doctor.employeeNumber}</span><span>{doctor.department ?? "Cross-department"}</span><em>Active</em></div>)}</div> : <EmptyState text="No active doctors are assigned." />}</section>
-  </>;
+function Departments({ data: { departments, patients, staff } }: Props) {
+  const doctors = staff.filter(m => m.status === "ACTIVE" && m.role === "Doctor");
+  return <section className="work-surface">
+    <header className="surface-heading"><h2>{departments.length} departments</h2><span>{doctors.length} active doctors · {patients.length} visits</span></header>
+    {departments.map(dept => {
+      const assigned = doctors.filter(m => m.department === dept.name);
+      const visits = patients.filter(p => p.departmentId ? p.departmentId === dept.id : p.department === dept.name);
+      const active = visits.filter(p => p.stage !== "discharged").length;
+      return <section className="unit-roster" key={dept.id}>
+        <span className="mono">{dept.code}</span>
+        <div><h3>{dept.name}</h3><small>{assigned.map(m => m.displayName).join(", ") || "No active doctor assigned"}</small></div>
+        <div>
+          <strong>{active} / {dept.capacity} places in use</strong>
+          <div className="load-track" aria-hidden="true"><span style={{ width: percentage(active, dept.capacity) }} /></div>
+          <small>{visits.length} total visits</small>
+        </div>
+      </section>;
+    })}
+  </section>;
+}
+
+function percentage(n: number, total: number) {
+  return total ? `${Math.round(100 * n / total)}%` : "0%";
+}
+
+function Analytics({ data: { patients, inventory, audit } }: Props) {
+  const done = patients.filter(p => p.stage === "discharged").length;
+  const priority = patients.filter(p => p.priority === "urgent" || p.priority === "critical").length;
+  const low = inventory.filter(m => m.stock <= m.reorderAt).length;
+  const rows = [
+    ["Discharged", done, patients.length, `${patients.length - done} still in clinic`],
+    ["Urgent or critical", priority, patients.length, "Includes discharged visits"],
+    ["Low stock", low, inventory.length, "Medicines at or below the reorder level"],
+  ] as const;
+  return <section className="work-surface">
+    <header className="surface-heading"><h2>Activity report</h2><span>{patients.length} visits · {inventory.length} medicines</span></header>
+    {rows.map(([name, count, total, note]) => <section className="report-line" key={name}>
+      <div><h3>{name}</h3><small>{note}</small></div>
+      <div className="load-track" aria-hidden="true"><span style={{ width: percentage(count, total) }} /></div>
+      <strong className="mono">{count} / {total} · {total ? percentage(count, total) : "—"}</strong>
+    </section>)}
+    <footer className="policy-row"><FileCheck2 /><div><h3>Audit log</h3><small>{audit.length} recent events in the append-only record</small></div></footer>
+  </section>;
+}
+
+function Settings({ data }: Props) {
+  const policies = [
+    [KeyRound, "Staff access", "Only invited staff can sign in. Each email sign-in requires a second verification step."],
+    [Database, "Patient records", "CareFlow stores records in PostgreSQL and checks for conflicting changes before saving edits."],
+    [ListOrdered, "Queue order", "Staff assign priority. Patients with the same priority appear in order of arrival."],
+    [ShieldCheck, "Clinical audit", `The audit log keeps an append-only history. This view includes ${data.audit.length} recent events.`],
+  ] as const;
+  return <section className="work-surface">
+    <header className="surface-heading"><h2>CareFlow policies</h2><span className="policy-lock"><LockKeyhole size={14} />Read only</span></header>
+    {policies.map(([Icon, name, detail]) => <section key={name} className="policy-row">
+      <Icon /><div><h3>{name}</h3><p className="muted">{detail}</p></div>
+    </section>)}
+  </section>;
+}
+
+const sections = { appointments: Appointments, services: Services, analytics: Analytics, users: Staff, departments: Departments, settings: Settings };
+
+export function ReferenceSectionView({ view, data }: Props & { view: keyof typeof sections }) {
+  const Section = sections[view];
+  return <><Masthead {...viewCopy[view]} /><Section data={data} /></>;
 }

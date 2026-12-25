@@ -16,20 +16,24 @@ type MutationMethod = "POST" | "PATCH";
 
 export function CareFlowApp({ role, displayName, initialData }: { role: Role; displayName: string; initialData: DemoState }) {
   const [data, setData] = useState(initialData);
-  const [view, setView] = useState<ViewId>("overview");
+  const [view, changeView] = useState<ViewId>("overview");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [mobileNav, setMobileNav] = useState(false);
+  const setView = (next: ViewId) => {
+    if (next !== "patients" && next !== "overview") setQuery("");
+    changeView(next);
+    window.scrollTo(0, 0);
+  };
   const [triageOpen, setTriageOpen] = useState(false);
   const [consultOpen, setConsultOpen] = useState(false);
   const [registrationOpen, setRegistrationOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
 
-  const patients = useMemo(() => data.patients.filter((patient) => `${patient.name} ${patient.queueNumber} ${patient.department}`.toLowerCase().includes(query.toLowerCase())), [data.patients, query]);
+  const patients = useMemo(() => data.patients.filter((patient) => `${patient.name} ${patient.queueNumber} ${patient.department}`.toLowerCase().includes(query.trim().toLowerCase())), [data.patients, query]);
   const queue = useMemo(() => data.patients.filter((patient) => ["waiting", "triage"].includes(patient.stage)).sort((a, b) => ({ critical: 0, urgent: 1, soon: 2, routine: 3 })[a.priority] - ({ critical: 0, urgent: 1, soon: 2, routine: 3 })[b.priority] || a.arrival.localeCompare(b.arrival)), [data.patients]);
-  const active = selectedId ? data.patients.find((patient) => patient.id === selectedId) ?? null : null;
+  const active = selectedId ? data.patients.find((patient) => (patient.visitId ?? patient.id) === selectedId) ?? null : null;
   const can = (roles: Role[]) => roles.includes(role) || role === "Admin";
   const total = (patient: Patient) => patient.billing.consultation + patient.billing.labs + patient.billing.medication;
   const dateLabel = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", weekday: "short" }).format(new Date(data.generatedAt));
@@ -69,8 +73,8 @@ export function CareFlowApp({ role, displayName, initialData }: { role: Role; di
     }
   };
 
-  const open = (patient: Patient) => setSelectedId(patient.id);
-  const openTriage = (patient: Patient) => { setSelectedId(patient.id); setTriageOpen(true); };
+  const open = (patient: Patient) => setSelectedId(patient.visitId ?? patient.id);
+  const openTriage = (patient: Patient) => { setSelectedId(patient.visitId ?? patient.id); setTriageOpen(true); };
   const updatePriority = (patient: Patient, priority: Priority) => {
     if (patient.visitId && patient.visitVersion) void mutate("PATCH", `/api/visits/${patient.visitId}`, { version: patient.visitVersion, priority: priority.toUpperCase() }, `${patient.name} priority updated`);
   };
@@ -82,13 +86,13 @@ export function CareFlowApp({ role, displayName, initialData }: { role: Role; di
   };
 
   const content = view === "overview"
-    ? <OverviewView data={data} queue={queue} onView={setView} onSelect={open} />
+    ? <OverviewView data={data} patients={patients} onView={setView} onSelect={open} onRegister={can(["Reception"]) ? () => setRegistrationOpen(true) : undefined} />
     : view === "patients"
       ? <PatientsView patients={patients} query={query} onSelect={open} onRegister={() => setRegistrationOpen(true)} canRegister={can(["Reception"])} />
       : view === "queue"
         ? <QueueView patients={queue} onSelect={open} onTriage={openTriage} onPriority={updatePriority} busy={busy} can={can} />
         : view === "triage"
-          ? <TriageView patients={data.patients} onSelect={openTriage} />
+          ? <TriageView patients={data.patients} onSelect={can(["Nurse", "Reception"]) ? openTriage : open} />
           : view === "consultation"
             ? <ConsultationView patients={data.patients} onSelect={open} can={can} />
             : view === "pharmacy"
@@ -99,12 +103,15 @@ export function CareFlowApp({ role, displayName, initialData }: { role: Role; di
                   ? <AuditView data={data} />
                   : <ReferenceSectionView view={view as "appointments" | "services" | "analytics" | "users" | "departments" | "settings"} data={data} />;
 
-  return <AppShell view={view} setView={setView} role={role} displayName={displayName} dateLabel={dateLabel} query={query} setQuery={setQuery} mobileNav={mobileNav} setMobileNav={setMobileNav} queueCount={queue.length} patients={data.patients} notice={notice}>
-    {content}
+  return <>
+    <AppShell view={view} setView={setView} role={role} displayName={displayName} dateLabel={dateLabel} query={query} setQuery={setQuery} queueCount={queue.length} modalOpen={Boolean(active || registrationOpen)}>
+      {content}
+    </AppShell>
+    {notice && <div className="live-notice" role="status">{notice}</div>}
     {active && !triageOpen && !consultOpen && !editOpen && <PatientDrawer patient={active} onClose={() => setSelectedId(null)} onEdit={() => setEditOpen(true)} onTriage={() => setTriageOpen(true)} onConsult={() => setConsultOpen(true)} onView={setView} can={can} />}
     {registrationOpen && <PatientRegistrationDialog departments={data.departments} busy={busy} onClose={() => setRegistrationOpen(false)} onSave={(form) => void mutate("POST", "/api/patients", form, `${form.firstName} ${form.lastName} registered`)} />}
     {active && editOpen && <PatientEditDialog patient={active} busy={busy} onClose={() => setEditOpen(false)} onSave={(form) => { if (active.patientVersion) void mutate("PATCH", `/api/patients/${active.id}`, { ...form, version: active.patientVersion }, `${active.name} demographics updated`); }} />}
     {active && triageOpen && <TriageDialog patient={active} onClose={() => setTriageOpen(false)} onSave={(form) => { if (active.visitId && active.visitVersion) void mutate("POST", `/api/visits/${active.visitId}/triage`, { version: active.visitVersion, temperature: Number(form.temperature), bloodPressure: form.bloodPressure, heartRate: Number(form.heartRate), oxygenSat: Number(form.spo2), symptoms: form.symptoms, notes: form.notes, priority: form.priority.toUpperCase() }, `${active.name} advanced to consultation`); }} />}
     {active && consultOpen && <ConsultationDialog patient={active} data={data} onClose={() => setConsultOpen(false)} onSave={(form) => { if (active.visitId && active.visitVersion) void mutate("POST", `/api/visits/${active.visitId}/consultation`, { ...form, version: active.visitVersion }, `${active.name} consultation completed`); }} />}
-  </AppShell>;
+  </>;
 }

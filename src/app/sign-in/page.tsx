@@ -10,7 +10,7 @@ export default async function SignInPage() {
   if (session?.user) redirect("/enroll-mfa");
 
   return (
-    <AuthFrame eyebrow="Staff access" title="Sign in to your shift" detail="Use the email address assigned to your CareFlow staff profile.">
+    <AuthFrame eyebrow="Staff access" title="Sign in to your shift" detail="We’ll send a secure link to your work email.">
       <SignInForm showLocalInbox={process.env.NODE_ENV !== "production"} />
     </AuthFrame>
   );

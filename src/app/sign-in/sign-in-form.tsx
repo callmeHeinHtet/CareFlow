@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CheckCircle2, Mail } from "lucide-react";
+import { ArrowRight, CheckCircle2, Mail, ShieldCheck } from "lucide-react";
 import { signIn } from "next-auth/react";
 import { FormEvent, useState } from "react";
 
@@ -8,13 +8,18 @@ export function SignInForm({ showLocalInbox }: { showLocalInbox: boolean }) {
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
+    setError(false);
     try {
-      await signIn("nodemailer", { email, redirect: false, callbackUrl: "/" });
-      setSent(true);
+      const result = await signIn("nodemailer", { email, redirect: false, callbackUrl: "/" });
+      if (result?.error) setError(true);
+      else setSent(true);
+    } catch {
+      setError(true);
     } finally {
       setPending(false);
     }
@@ -34,9 +39,10 @@ export function SignInForm({ showLocalInbox }: { showLocalInbox: boolean }) {
   return (
     <form className="auth-form" onSubmit={submit}>
       <label htmlFor="staff-email">Work email</label>
-      <div className="auth-input"><Mail size={17} /><input id="staff-email" name="email" type="email" autoComplete="email" placeholder="you@careflow.test" value={email} onChange={(event) => setEmail(event.target.value)} required autoFocus /></div>
-      <p className="auth-help">Access is invitation-only. There is no public account registration.</p>
+      <div className="auth-input"><Mail size={19} /><input id="staff-email" name="email" type="email" autoComplete="email" placeholder="you@careflow.test" value={email} onChange={(event) => setEmail(event.target.value)} required /></div>
+      {error && <p className="auth-error" role="alert">Couldn’t request a link. Please try again.</p>}
       <button className="auth-primary" type="submit" disabled={pending}>{pending ? "Sending secure link…" : "Email me a sign-in link"}<ArrowRight size={17} /></button>
+      <p className="auth-policy"><ShieldCheck size={17} />Access is by invitation only</p>
     </form>
   );
 }
