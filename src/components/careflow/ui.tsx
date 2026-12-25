@@ -1,42 +1,96 @@
-import { ArrowRight, ClipboardList } from "lucide-react";
+import { ArrowRight, CalendarCheck, ChevronRight, ClipboardList, Clock3, HeartPulse, Pencil, Pill, Receipt, Stethoscope } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Patient, Priority, Stage } from "../../lib/types";
-import { priorityLabel, stageLabel, stageOrder } from "./constants";
-import type { ViewId } from "./constants";
+import type { Patient, PatientRow, Priority } from "../../lib/types";
+import { priorityLabel, stageLabel } from "./constants";
 
 export function PriorityBadge({ priority }: { priority: Priority }) {
   return <span className={`priority priority-${priority}`}><span className="priority-dot" aria-hidden="true" />{priorityLabel[priority]}</span>;
 }
 
 export function Masthead({ title, detail, action }: { title: string; detail?: string; action?: ReactNode }) {
-  const referenceCopy: Record<string, { title: string; detail: string }> = {
-    "Live queue": { title: "Patient Queue", detail: "Priority-sorted patients currently moving through OPD." },
-    Triage: { title: "OPD Schedule", detail: "Today’s outpatient flow and triage schedule." },
-    Pharmacy: { title: "Inventory", detail: "Monitor medicine stock and fulfill prescriptions." },
-    "Audit trail": { title: "Daily Summary", detail: "A concise record of today’s operational activity." },
-  };
-  const copy = referenceCopy[title] ?? { title, detail: detail ?? "" };
-  return <div className="masthead"><div><h1>{copy.title}</h1>{copy.detail && <p className="muted masthead-detail">{copy.detail}</p>}</div>{action}</div>;
+  return <div className="masthead"><div><h1>{title}</h1>{detail && <p className="muted masthead-detail">{detail}</p>}</div>{action}</div>;
 }
 
 export function EmptyState({ text, action }: { text: string; action?: ReactNode }) {
   return <div className="empty-state"><ClipboardList size={20} aria-hidden="true" /><div><strong>{text}</strong>{action}</div></div>;
 }
 
-export function JourneyRibbon({ patients, currentView, onView }: { patients: Patient[]; currentView: ViewId; onView: (view: ViewId) => void }) {
-  const stageView: Record<Exclude<Stage, "waiting">, ViewId> = { registration: "queue", triage: "triage", consultation: "consultation", pharmacy: "pharmacy", billing: "billing", discharged: "patients" };
-  const activeStage = currentView === "overview" || currentView === "queue" ? "registration" : currentView === "patients" ? "discharged" : currentView;
-  return <section className="flow-ribbon" aria-label="Patient flow stages"><div className="flow-ribbon-head"><span>Patient flow</span><span className="mono">Live board · 08:52</span></div><div className="flow-steps">{stageOrder.map((stage, index) => {
-    const count = patients.filter((patient) => (patient.stage === "waiting" ? "registration" : patient.stage) === stage).length;
-    const active = activeStage === stage;
-    const completed = index === 0 ? count === 0 : patients.some((patient) => stageOrder.indexOf(patient.stage === "waiting" ? "registration" : patient.stage) > index);
-    return <button className={`flow-step ${active ? "active" : ""} ${completed ? "completed" : ""}`} key={stage} aria-current={active ? "step" : undefined} onClick={() => onView(stageView[stage])}><span className="flow-marker" aria-hidden="true">{completed ? "✓" : String(index + 1).padStart(2, "0")}</span><span>{stageLabel[stage]}</span><strong className="mono">{count}</strong></button>;
-  })}</div></section>;
+type TabChoice<T> = { id: T; label: string; count?: number; rows?: readonly unknown[] };
+
+export function ListTabs<T extends string>({ choices, value, onChange, label }: {
+  choices: readonly TabChoice<T>[];
+  value: T;
+  onChange: (id: T) => void;
+  label: string;
+}) {
+  const items = choices.map(item => ({ ...item, count: item.count ?? item.rows?.length ?? 0 }));
+  return <>
+    <div role="group" aria-label={label} className="list-tabs">
+      {items.map(item => <button key={item.id} aria-pressed={value === item.id} onClick={() => onChange(item.id)}>
+        {item.label}<span className={item.id === "priority" && item.count ? "attention-count" : ""}>{item.count}</span>
+      </button>)}
+    </div>
+    <label className="list-select list-status">
+      <select aria-label={label} value={value} onChange={event => onChange(event.target.value as T)}>
+        {items.map(item => <option key={item.id} value={item.id}>{item.label} ({item.count})</option>)}
+      </select>
+    </label>
+  </>;
 }
 
-export function PatientJourney({ patient }: { patient: Patient }) {
-  const current = stageOrder.indexOf(patient.stage === "waiting" ? "registration" : patient.stage);
-  return <div className="patient-journey" aria-label={`Journey current stage ${stageLabel[patient.stage]}`}>{stageOrder.map((stage, index) => <div className={`journey-step ${index < current ? "done" : ""} ${index === current ? "current" : ""}`} key={stage}><span className="journey-marker">{index < current ? "✓" : String(index + 1).padStart(2, "0")}</span><span>{stageLabel[stage]}</span></div>)}</div>;
+type ListProps<T> = {
+  patients: T[];
+  onSelect: (patient: T) => void;
+  onAction?: (patient: T) => void;
+  actionLabel?: (patient: T) => string | undefined;
+  directory?: boolean;
+};
+
+const stageIcons = {
+  waiting: Clock3, registration: Clock3, triage: HeartPulse, consultation: Stethoscope,
+  pharmacy: Pill, billing: Receipt, discharged: CalendarCheck,
+};
+
+const shortcuts: Record<string, typeof Pencil> = { Triage: HeartPulse, Consult: Stethoscope, Pharmacy: Pill, Billing: Receipt, Edit: Pencil };
+
+export function VisitList<T extends PatientRow = Patient>({ patients, onSelect, directory, onAction, actionLabel }: ListProps<T>) {
+  return <div className={directory ? "visits directory-visits" : "visits"}>
+    <div className="visit-columns" aria-hidden="true">
+      <span>Patient</span><span>Department</span><span>{directory ? "Phone" : "Arrival"}</span>
+        <span>Stage</span><span>{directory ? "Priority / date" : "Priority"}</span>
+    </div>
+    {patients.map(patient => {
+      const { stage, noVisits, medicalRecordNumber } = patient;
+      const Icon = stage && stageIcons[stage];
+      const active = !noVisits && stage !== "discharged";
+      const label = onAction && actionLabel?.(patient);
+      const Shortcut = (label && shortcuts[label]) || ArrowRight;
+      return <div className="visit patient-row" key={patient.visitId ?? patient.id} data-priority={active ? patient.priority : undefined} data-no-visits={noVisits || undefined}>
+        <button className="visit-details" onClick={() => onSelect(patient)}>
+          <span className="visit-person">
+            <strong>{patient.name}</strong>
+            <small>{noVisits ? medicalRecordNumber ?? "No MRN" : patient.queueNumber}
+              {directory && !noVisits && medicalRecordNumber && <span className="visit-mrn"> · {medicalRecordNumber}</span>}
+              <span className="visit-age"> · {patient.age} yrs · {patient.sex}</span>
+            </small>
+          </span>
+          <span className="visit-dept">{noVisits ? "—" : patient.department}</span>
+          {directory ? <span className="visit-time">{patient.phone}</span> :
+            <time className="visit-time"><span className="sr-only">Arrival </span>{noVisits ? "—" : patient.arrival}</time>}
+          {noVisits || !Icon ? <span className="visit-stage muted">No visits</span> :
+            <span className={`visit-stage stage-${stage}`}><Icon aria-hidden="true" size={16} />{stageLabel[stage]}</span>}
+          {active && patient.priority ? <PriorityBadge priority={patient.priority} /> :
+            directory && patient.arrivedAt ? <time className="visit-closed" dateTime={patient.arrivedAt.slice(0, 10)}>
+              <span className="sr-only">Visit date </span>{patient.arrivedAt.slice(0, 10)}
+            </time> : <span className="visit-closed">{noVisits ? "—" : "Closed"}</span>}
+          {!label && <ChevronRight className="visit-open" size={18} aria-hidden="true" />}
+        </button>
+        {onAction && label && <button className="visit-action" aria-label={`${label} for ${patient.name}`} title={label} onClick={() => onAction(patient)}>
+          <Shortcut size={18} aria-hidden="true" /><span>{label}</span>
+        </button>}
+      </div>;
+    })}
+  </div>;
 }
 
 export function PatientLink({ patient, onSelect }: { patient: Patient; onSelect: (patient: Patient) => void }) {

@@ -1,12 +1,11 @@
-import type { AuditEntry, DemoState, Patient, Priority, Role } from "./types";
+import type { AuditEntry, DemoState, Priority, Role } from "./types";
 
-const priorityRank: Record<Priority, number> = { critical: 0, urgent: 1, soon: 2, routine: 3 };
+export { orderQueue } from "./visit-list";
 const clone = (state: DemoState): DemoState => structuredClone(state);
 const find = (state: DemoState, id: string) => { const patient = state.patients.find((item) => item.id === id); if (!patient) throw new Error("Patient not found"); return patient; };
 const audit = (state: DemoState, actor: string, role: Role, action: string, patientId: string, details: string) => { state.audit.push(createAuditEntry({ actor, role, action, patientId, details })); };
 
 export function createAuditEntry(input: { actor: string; role: Role; action: string; patientId: string | null; details: string }): AuditEntry { return { ...input, id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, timestamp: new Date().toISOString() }; }
-export function orderQueue(patients: Patient[]) { return [...patients].sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority] || a.arrival.localeCompare(b.arrival)); }
 
 export function submitTriage(input: DemoState, data: { patientId: string; temperature: string; bloodPressure: string; heartRate: string; spo2: string; symptoms: string; notes: string; priority: Priority; actor: string }) {
   const state = clone(input); const patient = find(state, data.patientId); if (!["waiting", "triage"].includes(patient.stage)) throw new Error("Patient is not in a triage stage");

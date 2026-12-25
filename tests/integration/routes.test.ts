@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedCareFlow } from "../../prisma/seed";
 import { GET as getDashboard } from "../../src/app/api/dashboard/route";
 import { GET as getPatients, parsePatientQuery } from "../../src/app/api/patients/route";
+import { POST as search } from "../../src/app/api/patients/search/route";
 import { AccountStatus } from "../../src/generated/prisma/client";
 import { disconnectDb } from "../../src/server/db/client";
 import { createTestDb, resetTestDb } from "../../src/server/db/reset-test-db";
@@ -34,6 +35,51 @@ afterAll(async () => {
 });
 
 describe("database-backed read routes", () => {
+  function records(input: object, origin = "http://localhost", token = sessionToken) {
+    return search(new NextRequest("http://localhost/api/patients/search", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin, cookie: `authjs.session-token=${token}` },
+      body: JSON.stringify(input),
+    }));
+  }
+
+  it("protects record searches and rejects excessive pages", async () => {
+    expect((await records({}, "http://localhost", "")).status).toBe(401);
+    expect((await records({}, "https://example.org")).status).toBe(403);
+    expect((await records({ limit: 26 })).status).toBe(400);
+    expect((await records({ offset: -1 })).status).toBe(400);
+  });
+
+  it("normalizes names, MRNs, phone numbers, queue tokens and departments before paging", async () => {
+    for (const query of ["may THIRI aung", "MRN1001", "09-420-555-010", "opd018", "generalmedicine"]) {
+      const response = await records({ query, filter: "priority" });
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      const { data } = await response.json();
+      expect(data.items).toHaveLength(1);
+      expect(data.items[0]).toMatchObject({ name: "May Thiri Aung", queueNumber: "OPD-018" });
+      expect(data.items[0]).not.toHaveProperty("symptoms");
+    }
+    const { data } = await (await records({ limit: 2, offset: 6 })).json();
+    expect(data.items).toHaveLength(2);
+    expect(data.counts).toEqual({ all: 8, active: 6, priority: 1, discharged: 2 });
+    expect((await (await records({ query: "%" })).json()).data.items).toHaveLength(0);
+  });
+
+  it("includes patients without a visit, excludes deleted patients, and preserves empty filter counts", async () => {
+    const patient = await db.patient.create({ data: {
+      firstName: "New", lastName: "Arrival", medicalRecordNumber: "MRN-NEW", sex: "M",
+      phone: "12345", address: "Test street", dateOfBirth: new Date("2000-05-05"),
+    } });
+    const query = "New Arrival";
+    const { data } = await (await records({ query })).json();
+    expect(data.items).toMatchObject([{ id: patient.id, noVisits: true }]);
+    const active = await (await records({ query, filter: "active" })).json();
+    expect(active.data.items).toHaveLength(0);
+    expect(active.data.counts.all).toBe(1);
+    await db.patient.update({ where: { id: patient.id }, data: { deletedAt: new Date() } });
+    expect((await (await records({ query })).json()).data.items).toHaveLength(0);
+  });
   function authenticatedRequest(path: string) {
     return new NextRequest(`http://localhost${path}`, {
       headers: { cookie: `authjs.session-token=${sessionToken}` },

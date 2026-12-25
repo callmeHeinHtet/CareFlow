@@ -1,20 +1,206 @@
-import { Activity, AlertTriangle, HeartPulse, Pill, ShieldCheck, Stethoscope } from "lucide-react";
+import { AlertTriangle, ChevronDown, Search } from "lucide-react";
 import { useState } from "react";
+import { orderQueue } from "../../lib/visit-list";
 import type { DemoState, Patient, Prescription, Priority, Role } from "../../lib/types";
+import { priorityLabel } from "./constants";
 import { EmptyState, Masthead, PatientLink, PriorityBadge, RowArrow } from "./ui";
 
 type Common = { patients: Patient[]; onSelect: (patient: Patient) => void; can: (roles: Role[]) => boolean };
-function PriorityEditor({ patient, busy, canEdit, onPriority }: { patient: Patient; busy: boolean; canEdit: boolean; onPriority: (patient: Patient, priority: Priority) => void }) {
+type ConsultationAction = { onConsult?: (patient: Patient) => void };
+type QueueActions = {
+  busy: boolean;
+  onTriage: (patient: Patient) => void;
+  onPriority: (patient: Patient, priority: Priority) => void;
+};
+
+function QueueControls({ patient, can, busy, onPriority, onTriage }: QueueActions & Pick<Common, "can"> & { patient: Patient }) {
   const [priority, setPriority] = useState(patient.priority);
-  return <div className="priority-editor"><select aria-label={`Priority for ${patient.name}`} value={priority} disabled={!canEdit || busy} onChange={(event) => setPriority(event.target.value as Priority)}><option value="routine">Routine</option><option value="soon">Soon</option><option value="urgent">Urgent</option><option value="critical">Critical</option></select><button className="secondary-button compact" disabled={!canEdit || busy || priority === patient.priority} onClick={() => onPriority(patient, priority)}>Update</button></div>;
-}
-export function QueueView({ patients, onSelect, can, onTriage, onPriority, busy }: Common & { onTriage: (patient: Patient) => void; onPriority: (patient: Patient, priority: Priority) => void; busy: boolean }) {
-  return <><Masthead title="Live queue" detail="Priority is staff-controlled and always shown with a text label." action={<span className="queue-summary"><span className="status-dot" />{patients.length} waiting now</span>} /><div className="filter-bar"><span className="filter-label">All departments · priority-sorted</span></div><section className="work-surface queue-table"><div className="table-head"><span>Position</span><span>Patient</span><span>Priority</span><span>Arrived</span><span>Action</span></div>{patients.map((patient, index) => <div className="queue-table-row" key={patient.id}><span className="mono position">{String(index + 1).padStart(2, "0")}</span><PatientLink patient={patient} onSelect={onSelect} /><PriorityEditor patient={patient} busy={busy} canEdit={can(["Nurse", "Reception"])} onPriority={onPriority} /><span className="mono">{patient.arrival}</span><div className="row-actions"><button className="secondary-button compact" disabled={!can(["Nurse", "Reception"])} title={!can(["Nurse", "Reception"]) ? "Only reception or nursing can send patients to triage." : undefined} onClick={() => onTriage(patient)}>Send to triage</button><button className="icon-button" aria-label={`Open ${patient.name}`} onClick={() => onSelect(patient)}><RowArrow /></button></div></div>)}</section></>;
+  if (!can(["Nurse", "Reception"])) return <PriorityBadge priority={patient.priority} />;
+
+  const changed = priority !== patient.priority;
+  return <div className="queue-controls">
+    <select data-priority={priority} aria-label={`Priority for ${patient.name}`} value={priority} disabled={busy} onChange={(event) => setPriority(event.target.value as Priority)}>
+      {Object.entries(priorityLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+    </select>
+    {changed ? <>
+      <button className="secondary-button" disabled={busy} onClick={() => setPriority(patient.priority)}>Cancel</button>
+      <button className="primary-button" disabled={busy} onClick={() => onPriority(patient, priority)}>Save priority</button>
+    </> : can(["Nurse"]) && <button className="primary-button" disabled={busy} onClick={() => onTriage(patient)}>Send to triage</button>}
+  </div>;
 }
 
-function Checklist({ title, icon, items }: { title: string; icon: React.ReactNode; items: string[] }) { return <aside className="work-surface checklist"><div className="checklist-title">{icon}<h2>{title}</h2></div>{items.map((item, index) => <div className="check-row" key={item}><span className="mono">{String(index + 1).padStart(2, "0")}</span>{item}</div>)}</aside>; }
-export function TriageView({ patients, onSelect }: Pick<Common, "patients" | "onSelect">) { const list = patients.filter((p) => ["waiting", "triage"].includes(p.stage)); return <><Masthead title="Triage" detail="Capture observations before the patient enters consultation." /><div className="workspace-grid"><section className="work-surface"><div className="surface-heading"><h2>Ready for triage</h2><span className="mono">{list.length} patients</span></div>{list.length ? list.map((patient) => <button className="work-row" key={patient.id} onClick={() => onSelect(patient)}><span className="mono queue-number">{patient.queueNumber}</span><span><strong>{patient.name}</strong><small>{patient.symptoms}</small></span><PriorityBadge priority={patient.priority} /><RowArrow /></button>) : <EmptyState text="No patients are waiting for triage." />}</section><Checklist title="Triage checklist" icon={<HeartPulse size={17} />} items={["Confirm identity and allergies", "Record four core vital signs", "Document reported symptoms", "Set priority using clinical judgment"]} /></div></>; }
-export function ConsultationView({ patients, onSelect, can }: Pick<Common, "patients" | "onSelect" | "can">) { const list = patients.filter((p) => p.stage === "consultation"); return <><Masthead title="Consultation" detail="Document findings and orders. CareFlow never suggests a diagnosis." /><div className="workspace-grid"><section className="work-surface"><div className="surface-heading"><h2>Ready for consultation</h2><span className="mono">{list.length} patients</span></div>{list.length ? list.map((patient) => <button className="work-row" key={patient.id} disabled={!can(["Doctor"])} title={!can(["Doctor"]) ? "Only the doctor role can open a consultation." : undefined} onClick={() => onSelect(patient)}><span className="mono queue-number">{patient.queueNumber}</span><span><strong>{patient.name}</strong><small>{patient.symptoms} · {patient.triageNotes ?? "Triage complete"}</small></span><PriorityBadge priority={patient.priority} /><RowArrow /></button>) : <EmptyState text="No patients are ready for consultation." />}</section><Checklist title="Consultation flow" icon={<Stethoscope size={17} />} items={["Review triage observations", "Record findings and diagnosis", "Add inventory-backed prescriptions", "Request fictional labs and follow-up"]} /></div></>; }
-export function PharmacyView({ data, onSelect, can, onDispense, busy }: { data: DemoState; onSelect: (patient: Patient) => void; can: (roles: Role[]) => boolean; onDispense: (patient: Patient, prescription: Prescription) => void; busy: boolean }) { const list = data.patients.filter((p) => p.stage === "pharmacy"); return <><Masthead title="Pharmacy" detail="Validate allergies and stock before dispensing." action={<span className="status-label warning"><Pill size={15} />{data.inventory.filter((i) => i.stock <= i.reorderAt).length} stock warnings</span>} /><div className="workspace-grid pharmacy-grid"><section className="work-surface"><div className="surface-heading"><h2>Prescription queue</h2><span className="mono">{list.length} orders</span></div>{list.length ? list.map((patient) => <div className="prescription" key={patient.id}><div className="prescription-head"><PatientLink patient={patient} onSelect={onSelect} /><span className="mono">{patient.prescriptions.length} item</span></div>{patient.allergies.length > 0 && <div className="allergy-warning"><AlertTriangle size={15} /><span><strong>Allergy record:</strong> {patient.allergies.join(", ")}</span></div>}{patient.prescriptions.filter((rx) => rx.status === "ordered").map((rx) => { const medicine = data.inventory.find((item) => item.id === rx.medicineId); if (!medicine) return null; return <div className="med-row" key={rx.id ?? rx.medicineId}><div><strong>{medicine.name}</strong><small>{rx.directions} · {rx.quantity} units</small></div><span className={medicine.stock <= medicine.reorderAt ? "stock-low" : "stock-ok"}>{medicine.stock} in stock</span><button className="primary-button compact" disabled={!can(["Pharmacy"]) || busy} onClick={() => onDispense(patient, rx)}>Dispense</button></div>; })}</div>) : <EmptyState text="No prescriptions are waiting." />}</section><section className="work-surface inventory"><div className="surface-heading"><h2>Inventory watch</h2><span className="muted">Fictional formulary</span></div>{data.inventory.map((item) => <div className="inventory-row" key={item.id}><Pill size={15} /><div><strong>{item.name}</strong><small>{item.form} · expires {item.expiry}</small></div><span className={item.stock <= item.reorderAt ? "stock-low mono" : "mono"}>{item.stock}</span></div>)}</section></div></>; }
-export function BillingView({ data, onSelect, can, onPay, busy, total }: { data: DemoState; onSelect: (patient: Patient) => void; can: (roles: Role[]) => boolean; onPay: (patient: Patient) => void; busy: boolean; total: (patient: Patient) => number }) { const list = data.patients.filter((p) => p.stage === "billing"); const collected = data.patients.filter((p) => p.billing.status === "paid").reduce((sum, patient) => sum + total(patient), 0); return <><Masthead title="Billing" detail="Review line items, then mark the visit paid to discharge the patient." action={<span className="billing-total"><small>Today collected</small><strong className="mono">{collected.toLocaleString()} MMK</strong></span>} /><div className="billing-list">{list.length ? list.map((patient) => <section className="work-surface invoice" key={patient.id}><div className="invoice-head"><PatientLink patient={patient} onSelect={onSelect} /><span className="status-label critical">Unpaid</span></div><div className="line-items"><div><span>Consultation</span><span className="mono">{patient.billing.consultation.toLocaleString()} MMK</span></div><div><span>Labs <small>({patient.labs.length || "none"})</small></span><span className="mono">{patient.billing.labs.toLocaleString()} MMK</span></div><div><span>Medication</span><span className="mono">{patient.billing.medication.toLocaleString()} MMK</span></div></div><div className="invoice-total"><span>Total due</span><strong className="mono">{total(patient).toLocaleString()} MMK</strong><button className="primary-button" disabled={!can(["Cashier"]) || busy} onClick={() => onPay(patient)}>Mark paid</button></div></section>) : <EmptyState text="Billing queue is clear." action={<p>Completed visits appear here after pharmacy.</p>} />}</div></>; }
-export function AuditView({ data }: { data: DemoState }) { return <><Masthead title="Audit trail" detail="Append-only activity history for this fictional demo." action={<span className="status-label"><ShieldCheck size={15} />{data.audit.length} events</span>} /><section className="work-surface audit-list">{[...data.audit].reverse().map((item) => <div className="audit-row" key={item.id}><div className="audit-icon"><Activity size={16} /></div><div><strong>{item.action}</strong><p>{item.details}</p><small>{item.actor} · {item.role}{item.patientId ? ` · Patient ${item.patientId}` : ""}</small></div><time className="mono">{item.timestamp.includes("T") ? new Date(item.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : item.timestamp}</time></div>)}</section></>; }
+export function QueueView({ patients, onSelect, ...controls }: Common & QueueActions) {
+  return <>
+    <Masthead title="Patient Queue" detail={`${patients.length} waiting · Sorted by priority, then arrival`} />
+    <section className="work-surface waiting-list" aria-label="Waiting room">
+      {patients.length ? patients.map((patient, index) => <article className="queue-table-row" key={patient.visitId ?? patient.id}>
+        <div className="queue-position">
+          <span>{index === 0 ? "Up next" : `No. ${index + 1}`}</span>
+          <strong className="mono">{patient.queueNumber}</strong>
+        </div>
+        <button className="queue-person" onClick={() => onSelect(patient)}>
+          <strong>{patient.name}</strong>
+          <small>{patient.department} · <span className="queue-arrival">Arrived {patient.arrival}</span></small>
+        </button>
+        <QueueControls key={patient.priority} patient={patient} {...controls} />
+      </article>) : <EmptyState text="No patients are waiting for triage." />}
+    </section>
+  </>;
+}
+
+function VisitList({ patients, onSelect, onConsult, stage }: Pick<Common, "patients" | "onSelect"> & ConsultationAction & { stage: "triage" | "consultation" }) {
+  return <section className="work-surface clinical-list" aria-label={`Patients waiting for ${stage}`}>
+    {patients.length ? patients.map((patient) => <article key={patient.visitId ?? patient.id} className="work-row">
+      <button className="case-person" onClick={() => onSelect(patient)}>
+        <strong id={`case-${patient.visitId ?? patient.id}`}>{patient.name}</strong>
+        <small><span className="mono">{patient.queueNumber}</span> · {patient.department} · {patient.arrival}</small>
+      </button>
+      <div className="clinical-notes">
+        <div className="case-symptoms"><PriorityBadge priority={patient.priority} />{patient.symptoms}</div>
+        {patient.allergies.length > 0 && <span className="workflow-allergy"><AlertTriangle size={16} />Allergies · {patient.allergies.join(", ")}</span>}
+        {stage === "consultation" && patient.triageNotes && <small>Triage notes · {patient.triageNotes}</small>}
+        {stage === "consultation" && patient.vitals && <span className="recorded-vitals">
+          <span>Temp <b>{patient.vitals.temperature} °C</b></span>
+          <span>BP <b>{patient.vitals.bloodPressure}</b></span>
+          <span>HR <b>{patient.vitals.heartRate} bpm</b></span>
+          <span>SpO₂ <b>{patient.vitals.spo2}%</b></span>
+        </span>}
+      </div>
+      {onConsult ? <button className="primary-button consult-start" aria-describedby={`case-${patient.visitId ?? patient.id}`} onClick={() => onConsult(patient)}>
+        Start consultation
+      </button> : <RowArrow />}
+    </article>) : <EmptyState text={`No patients are waiting for ${stage}.`} />}
+  </section>;
+}
+
+export function TriageView({ patients, onSelect }: Pick<Common, "patients" | "onSelect">) {
+  const list = orderQueue(patients.filter((patient) => ["waiting", "triage"].includes(patient.stage)));
+  return <>
+    <Masthead title="Triage" detail={`${list.length} waiting · Select a patient to review symptoms and vital signs.`} />
+    <VisitList patients={list} onSelect={onSelect} stage="triage" />
+  </>;
+}
+
+export function ConsultationView({ patients, onSelect, onConsult, can }: Common & ConsultationAction) {
+  const list = orderQueue(patients.filter((patient) => patient.stage === "consultation"));
+  return <>
+    <Masthead title="Consultations" detail={can(["Doctor"]) ? "Select a name to review the patient record." : "Select a patient to view their record. Doctors can start consultations."} />
+    <VisitList patients={list} onSelect={onSelect} stage="consultation" onConsult={can(["Doctor"]) ? onConsult : undefined} />
+  </>;
+}
+
+type DispenseProps = { onDispense: (patient: Patient, prescription: Prescription) => void; busy: boolean };
+export function PharmacyView({ data, onSelect, can, onDispense, busy }: Pick<Common, "onSelect" | "can"> & DispenseProps & { data: DemoState }) {
+  const list = orderQueue(data.patients.filter((patient) => patient.stage === "pharmacy"));
+  const lowStock = data.inventory.filter((item) => item.stock <= item.reorderAt);
+  const inventory = [...lowStock, ...data.inventory.filter((item) => item.stock > item.reorderAt)];
+  const canDispense = can(["Pharmacy"]);
+  return <>
+    <Masthead title="Pharmacy" detail={canDispense ? "Check allergies and stock before dispensing medication." : "Only pharmacy staff and administrators can dispense medication."} />
+    <div className="pharmacy-grid">
+      <section className="work-surface">
+        <div className="surface-heading"><h2>Prescription queue</h2><span>{list.length} {list.length === 1 ? "patient" : "patients"}</span></div>
+        {list.length ? list.map((patient) => {
+          const pending = patient.prescriptions.filter((rx) => rx.status === "ordered");
+          return <article id={`pharmacy-${patient.visitId ?? patient.id}`} className="prescription" key={patient.visitId ?? patient.id}>
+            <div className="prescription-head">
+              <PatientLink patient={patient} onSelect={onSelect} />
+              <PriorityBadge priority={patient.priority} />
+            </div>
+            {patient.allergies.length > 0 && <p className="workflow-allergy"><AlertTriangle size={16} />Allergies · {patient.allergies.join(", ")}</p>}
+            {pending.map((rx) => {
+              const medicine = data.inventory.find((item) => item.id === rx.medicineId);
+              if (!medicine) return <p key={rx.id ?? rx.medicineId} className="stock-low">Medication unavailable in inventory</p>;
+              return <div className="med-row" key={rx.id ?? rx.medicineId}>
+                <div>
+                  <strong>{medicine.name}</strong>
+                  <small>{rx.quantity} {rx.quantity === 1 ? "unit" : "units"} · {rx.directions}</small>
+                </div>
+                <span className={medicine.stock <= medicine.reorderAt ? "stock-low" : "stock-ok"}>{medicine.stock} in stock</span>
+                {canDispense && <button className="primary-button" disabled={busy} onClick={() => onDispense(patient, rx)}>Dispense</button>}
+              </div>;
+            })}
+          </article>;
+        }) : <EmptyState text="No prescriptions are waiting." />}
+      </section>
+      <section className="work-surface">
+        <div className="surface-heading"><h2>Medication stock</h2><span>{lowStock.length} low</span></div>
+        {inventory.length ? inventory.map((item) => <div className="inventory-row" key={item.id}>
+          <div>
+            <strong>{item.name}</strong>
+            <small>{item.form} · <span className="stock-expiry">Expiry {item.expiry}</span></small>
+          </div>
+          <div>
+            <strong className={item.stock <= item.reorderAt ? "stock-low" : ""}>{item.stock <= item.reorderAt && "Low · "}{item.stock} {item.stock === 1 ? "unit" : "units"}</strong>
+            <small>Reorder at {item.reorderAt}</small>
+          </div>
+        </div>) : <EmptyState text="No medications in stock." />}
+      </section>
+    </div>
+  </>;
+}
+
+type BillingProps = { data: DemoState; onPay: (patient: Patient) => void; busy: boolean; total: (patient: Patient) => number };
+export function BillingView({ data, onSelect, can, onPay, busy, total }: Pick<Common, "onSelect" | "can"> & BillingProps) {
+  const list = data.patients.filter((patient) => patient.stage === "billing");
+  const collected = data.patients.filter((patient) => patient.billing.status === "paid").reduce((sum, patient) => sum + total(patient), 0);
+  const canPay = can(["Cashier"]);
+  return <>
+    <Masthead title="Billing" detail={canPay ? "Marking an invoice paid discharges the patient." : "Only cashiers and administrators can record payments."}
+      action={<span className="billing-total">Collected <strong>{collected.toLocaleString()} MMK</strong></span>} />
+    <section className="work-surface billing-panel">
+      <div className="surface-heading"><h2>Unpaid invoices</h2><span>{list.length} pending</span></div>
+      {list.length ? list.map((patient) => <article id={`billing-${patient.visitId ?? patient.id}`} className="invoice" key={patient.visitId ?? patient.id}>
+        <PatientLink patient={patient} onSelect={onSelect} />
+        <dl className="line-items">
+          <div><dt>Consultation</dt><dd>{patient.billing.consultation.toLocaleString()} MMK</dd></div>
+          <div><dt>Labs ({patient.labs.length})</dt><dd>{patient.billing.labs.toLocaleString()} MMK</dd></div>
+          <div><dt>Medication</dt><dd>{patient.billing.medication.toLocaleString()} MMK</dd></div>
+          <div><dt>Total due</dt><dd>{total(patient).toLocaleString()} MMK</dd></div>
+        </dl>
+        {canPay && <button className="primary-button" disabled={busy} onClick={() => onPay(patient)}>Mark paid</button>}
+      </article>) : <EmptyState text="No invoices awaiting payment." />}
+    </section>
+  </>;
+}
+
+const activityLabels: Record<string, string> = {
+  PATIENT_REGISTERED: "Patient registered",
+  PATIENT_DEMOGRAPHICS_UPDATED: "Patient details updated",
+  VISIT_PRIORITY_UPDATED: "Visit priority changed",
+  TRIAGE_RECORDED: "Triage recorded",
+  CONSULTATION_COMPLETED: "Consultation completed",
+  PRESCRIPTION_DISPENSED: "Prescription dispensed",
+  INVOICE_SETTLED: "Invoice paid",
+};
+
+export function AuditView({ data }: { data: DemoState }) {
+  const [query, setQuery] = useState("");
+  const search = query.trim().toLowerCase();
+  const events = data.audit.filter((item) =>
+    [activityLabels[item.action], item.actor, item.role, item.action, item.details].join(" ").toLowerCase().includes(search),
+  );
+  return <>
+    <Masthead title="Activity log" detail="Recent activity visible to your role, newest first."
+      action={<label className="audit-search"><Search size={17} /><input type="search" aria-label="Filter activity" placeholder="Find an action or staff member" value={query} onChange={(event) => setQuery(event.target.value)} /></label>} />
+    <section className="work-surface audit-list" aria-label="Activity">
+      {events.length ? events.map((item) => <details className="audit-row" key={item.id}>
+        <summary>
+          <time dateTime={item.timestamp}>{item.timestamp.includes("T") ? <>
+            {new Date(item.timestamp).toLocaleTimeString("en-GB", { timeStyle: "short" })}
+            <small>{new Date(item.timestamp).toLocaleDateString("en-GB", { dateStyle: "medium" })}</small>
+          </> : item.timestamp}</time>
+          <span>
+            <strong>{activityLabels[item.action] ?? item.action}</strong>
+            <small>{item.actor}{item.role && ` · ${item.role}`}</small>
+          </span>
+          <span className="audit-toggle">Details <ChevronDown size={17} aria-hidden="true" /></span>
+        </summary>
+        <div>
+          {activityLabels[item.action] && <code>{item.action}</code>}
+          <small>{item.details}</small>
+        </div>
+      </details>) : <EmptyState text={search ? "No matching activity." : "No activity to show."} />}
+    </section>
+  </>;
+}

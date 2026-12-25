@@ -1,45 +1,32 @@
-import { Activity, Check, ShieldCheck } from "lucide-react";
+import { FlaskConical } from "lucide-react";
+import { Brand } from "../brand";
+import { SignInHelp } from "./sign-in-help";
+import { localDemoOrigin } from "../../server/auth/local-demo";
 
-export function AuthFrame({
-  eyebrow,
-  title,
-  detail,
-  children,
-}: {
+export function AuthFrame({ eyebrow, title, detail, children, tour }: {
   eyebrow: string;
   title: string;
   detail: string;
   children: React.ReactNode;
+  tour?: React.ReactNode;
 }) {
   return (
     <main className="auth-layout">
-      <section className="auth-context" aria-label="CareFlow clinical operations">
-        <div className="auth-brand"><span>✣</span><strong>CareFlow</strong></div>
-        <div className="auth-context-copy">
-          <p className="auth-overline">Clinical operations workspace</p>
-          <h1>One secure handoff from arrival to discharge.</h1>
-          <p>CareFlow keeps each team on the same operational record while access stays tied to the staff member responsible.</p>
-        </div>
-        <ol className="auth-path" aria-label="Patient flow">
-          {["Register", "Triage", "Consult", "Pharmacy", "Billing", "Discharge"].map((step, index) => (
-            <li key={step} className={index < 2 ? "complete" : index === 2 ? "current" : ""}>
-              <span>{index < 2 ? <Check size={12} /> : String(index + 1).padStart(2, "0")}</span>
-              <div><strong>{step}</strong><small>{index === 2 ? "Active workspace" : index < 2 ? "Recorded" : "Protected step"}</small></div>
-            </li>
-          ))}
-        </ol>
-        <div className="auth-system-note"><Activity size={14} /><span>Fictional demonstration data only</span></div>
-      </section>
-
-      <section className="auth-entry">
-        <div className="auth-card">
-          <span className="auth-shield"><ShieldCheck size={20} /></span>
-          <p className="auth-eyebrow">{eyebrow}</p>
-          <h2>{title}</h2>
+      <header className="auth-header">
+        <Brand />
+        {!localDemoOrigin() && <SignInHelp />}
+      </header>
+      <div className={tour ? "auth-content" : "auth-content auth-verification"}>
+        <section className="staff-pass" aria-labelledby="auth-title">
+          <div className="pass-hook" aria-hidden="true"><i /></div>
+          <div className="pass-label">{eyebrow}</div>
+          <h1 id="auth-title">{title}</h1>
           <p className="auth-detail">{detail}</p>
           {children}
-        </div>
-      </section>
+        </section>
+        {tour}
+      </div>
+      <footer className="auth-footer"><FlaskConical size={15} />Demo workspace <span /> Fictional records only</footer>
     </main>
   );
 }

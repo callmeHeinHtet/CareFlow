@@ -6,9 +6,15 @@ A hospital operations demo built with **Next.js, TypeScript, PostgreSQL and Pris
 
 **Fictional records only.** CareFlow is a portfolio project without clinical certification. Never enter real patient data.
 
-![CareFlow operations dashboard with eight fictional visits, their queue positions, department capacity and stock alerts](docs/workstation.png)
+![CareFlow operations dashboard with six active fictional visits in priority order, role-specific actions, department capacity and stock alerts](docs/workstation.png)
 
 *The [overview component](src/components/careflow/overview-view.tsx) rendered locally with [fictional fixtures](src/lib/seed.ts).*
+
+## Explore the clinic
+
+- **Before sign-in**, choose any of six numbered stops on the [Three.js clinic tour](src/components/auth/clinic-tour.tsx). The model loads separately from the form. The controls still work as a directory on devices without WebGL.
+- **During a shift**, the visit board orders active visits by priority and arrival time. Choose a name to inspect the record or use the action beside it to open the next task for your role.
+- **To find a record**, press `/` and search by name, medical record number, phone, queue number or department. Enter opens a unique match or shows all matches in Patients. The [search query](src/server/repositories/patient-search.ts) includes people without visits, returns a row per visit and filters and sorts the full result set before showing 25 rows at a time.
 
 ## Follow a payment
 
@@ -47,6 +53,19 @@ npm run dev
 ```
 
 Open [CareFlow](http://localhost:3000) and enter `admin@careflow.test` to explore all workspaces. Follow the single-use link in [Mailpit](http://localhost:8025), enroll an authenticator app and save the recovery codes when they appear. To stop PostgreSQL and Mailpit while retaining data, run `npm run services:stop`.
+
+<details>
+<summary>Optional local preview with one-click admin sign-in</summary>
+
+Use a separate, disposable `careflow_preview` database on `127.0.0.1`. Set `DATABASE_URL` in `.env.local` to that database before running the migration and seed commands above. Then set `CAREFLOW_LOCAL_DEMO=1` and `AUTH_URL=http://localhost:3101` in the same file and start the preview.
+
+```powershell
+npm run dev -- --hostname 127.0.0.1 --port 3101
+```
+
+Choose **Continue as admin** at [local preview sign-in](http://localhost:3101/sign-in). This [development-only session](src/server/auth/local-demo.ts) leaves MFA enrollment unchanged. Stop the preview, remove the flag and restore the original database and app URLs before restarting normal email sign-in.
+
+</details>
 
 <details>
 <summary>Staff invitations and access rules</summary>

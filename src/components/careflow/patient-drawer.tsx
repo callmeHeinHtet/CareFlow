@@ -1,20 +1,66 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { AlertTriangle, HeartPulse, Pencil, Stethoscope, X } from "lucide-react";
+import { HeartPulse, Pencil, Stethoscope } from "lucide-react";
 import type { Patient, Role } from "../../lib/types";
 import { stageLabel } from "./constants";
-import { PatientJourney, PriorityBadge } from "./ui";
+import { PriorityBadge } from "./ui";
+import { AllergyAlert, RecordDialog, Vitals } from "./workflow-dialogs";
 
-export function PatientDrawer({ patient, onClose, onEdit, onTriage, onConsult, onView, can }: { patient: Patient; onClose: () => void; onEdit: () => void; onTriage: () => void; onConsult: () => void; onView: (view: "pharmacy" | "billing") => void; can: (roles: Role[]) => boolean }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    closeRef.current?.focus();
-    window.addEventListener("keydown", closeOnEscape);
-    return () => { window.removeEventListener("keydown", closeOnEscape); previous?.focus(); };
-  }, [onClose]);
+type Props = {
+  patient: Patient;
+  onClose: () => void;
+  onEdit: () => void;
+  onTriage: () => void;
+  onConsult: () => void;
+  onView: (view: "pharmacy" | "billing") => void;
+  can: (roles: Role[]) => boolean;
+};
 
-  return <div className="overlay"><section className="detail-drawer" role="dialog" aria-modal="true" aria-labelledby="patient-drawer-title"><div className="drawer-head"><div><span className="record-kicker">Patient record · {patient.queueNumber}</span><h2 id="patient-drawer-title">{patient.name}</h2><p className="muted">{patient.age} years · {patient.sex} · {patient.phone}</p></div><button ref={closeRef} className="icon-button" aria-label="Close patient details" onClick={onClose}><X size={19} /></button></div><PatientJourney patient={patient} />{patient.allergies.length > 0 && <div className="allergy-banner"><AlertTriangle size={18} /><div><strong>Allergy alert</strong><span>{patient.allergies.join(", ")}</span></div></div>}<div className="detail-section"><span className="detail-label">Demographics</span><div className="detail-grid"><span><small>Address</small>{patient.address}</span><span><small>Department</small>{patient.department}</span><span><small>Arrival</small><b className="mono">{patient.arrival}</b></span><span><small>Allergies</small>{patient.allergies.length ? <strong className="danger-text">{patient.allergies.join(", ")}</strong> : "None recorded"}</span></div></div><div className="detail-section"><span className="detail-label">Current visit</span><div className="visit-summary"><div><PriorityBadge priority={patient.priority} /><strong>{stageLabel[patient.stage]}</strong></div><p>{patient.symptoms}</p>{patient.vitals && <div className="vitals">{[["Temp", `${patient.vitals.temperature}°C`], ["BP", patient.vitals.bloodPressure], ["HR", `${patient.vitals.heartRate} bpm`], ["SpO2", `${patient.vitals.spo2}%`]].map(([label, value]) => <span key={label}><small>{label}</small>{value}</span>)}</div>}</div></div><div className="detail-section"><span className="detail-label">Visit history</span><div className="history-row"><span className="history-dot" /><div><strong>Today · {stageLabel[patient.stage]}</strong><p>{patient.diagnosis ?? "Visit in progress"}</p></div></div><div className="history-row"><span className="history-dot muted-dot" /><div><strong>18 Jun 2026 · Discharged</strong><p>Routine follow-up · fictional record</p></div></div></div><div className="drawer-actions">{can(["Reception"]) && <button className="secondary-button" onClick={onEdit}><Pencil size={16} />Edit demographics</button>}{["waiting", "triage"].includes(patient.stage) && <button className="primary-button" disabled={!can(["Nurse", "Reception"])} title={!can(["Nurse", "Reception"]) ? "Only reception or nursing can open triage." : undefined} onClick={onTriage}><HeartPulse size={16} />Open triage</button>}{patient.stage === "consultation" && <button className="primary-button" disabled={!can(["Doctor"])} onClick={onConsult}><Stethoscope size={16} />Start consultation</button>}{patient.stage === "pharmacy" && <button className="secondary-button" onClick={() => { onClose(); onView("pharmacy"); }}>View pharmacy</button>}{patient.stage === "billing" && <button className="secondary-button" onClick={() => { onClose(); onView("billing"); }}>View billing</button>}</div></section></div>;
+export function PatientDrawer({ patient, onClose, onEdit, onTriage, onConsult, onView, can }: Props) {
+  const canTriage = can(["Nurse"]) && ["waiting", "triage"].includes(patient.stage);
+  const canConsult = can(["Doctor"]) && patient.stage === "consultation";
+  const showTriage = can(["Nurse", "Doctor"]) && (patient.vitals || patient.triageNotes);
+  const showConsult = can(["Nurse", "Doctor", "Pharmacy"]) && (patient.findings || patient.diagnosis || patient.followUp || patient.labs.length);
+
+  const subtitle = [patient.queueNumber, patient.medicalRecordNumber, `${patient.age} years`, patient.sex, patient.department].filter(Boolean).join(" · ");
+  return <RecordDialog drawer title={patient.name} subtitle={subtitle} onClose={onClose}>
+    <div className="record-body">
+      {patient.noVisits ? <p>No visits recorded.</p> : <div className="record-stage">
+        <strong>{stageLabel[patient.stage]}</strong>
+        <PriorityBadge priority={patient.priority} />
+        <span>Arrived {patient.arrivedAt?.slice(0, 10)} {patient.arrival} UTC</span>
+      </div>}
+      <AllergyAlert patient={patient} />
+      {!patient.noVisits && <section className="record-section">
+        <h3>Reason for visit</h3><p>{patient.symptoms}</p>
+      </section>}
+      {showTriage && <section className="record-section">
+        <h3>Triage</h3><Vitals patient={patient} />
+        {patient.triageNotes && <p>{patient.triageNotes}</p>}
+      </section>}
+      {!!showConsult && <section className="record-section">
+        <h3>Consultation</h3>
+        {patient.findings && <p><strong>Findings</strong> {patient.findings}</p>}
+        {patient.diagnosis && <p><strong>Diagnosis</strong> {patient.diagnosis}</p>}
+        {patient.labs.length > 0 && <p><strong>Lab orders</strong> {patient.labs.join(", ")}</p>}
+        {patient.followUp && <p><strong>Follow-up</strong> {patient.followUp}</p>}
+      </section>}
+      <section className="record-section">
+        <h3>Patient details</h3>
+        <dl className="patient-contact">
+          {patient.dateOfBirth && <div><dt>Date of birth</dt><dd>{patient.dateOfBirth}</dd></div>}
+          <div><dt>Phone</dt><dd>{patient.phone}</dd></div>
+          <div><dt>Address</dt><dd>{patient.address}</dd></div>
+          {!patient.allergies.length && <div><dt>Allergies</dt><dd>None recorded</dd></div>}
+        </dl>
+      </section>
+    </div>
+    <footer className="record-actions">
+      {can(["Reception", "Nurse"]) && <button className="secondary-button" onClick={onEdit}><Pencil size={16} />Edit demographics</button>}
+      {canTriage && <button className="primary-button" onClick={onTriage}><HeartPulse size={16} />Open triage</button>}
+      {canConsult && <button className="primary-button" onClick={onConsult}><Stethoscope size={16} />Start consultation</button>}
+      {patient.stage === "pharmacy" && can(["Pharmacy", "Doctor"]) && <button className="primary-button" onClick={() => { onClose(); onView("pharmacy"); }}>View pharmacy</button>}
+      {patient.stage === "billing" && can(["Cashier", "Doctor", "Pharmacy"]) && <button className="primary-button" onClick={() => { onClose(); onView("billing"); }}>View billing</button>}
+    </footer>
+  </RecordDialog>;
 }

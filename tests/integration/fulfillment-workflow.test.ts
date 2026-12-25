@@ -40,7 +40,7 @@ describe("dispensing and payment workflows", () => {
       data: {
         medicationId: prescription.medicationId,
         batchNumber: "EARLY-BATCH",
-        expiresAt: new Date("2026-09-01T00:00:00.000Z"),
+        expiresAt: new Date(existingLot.expiresAt.getTime() - 86_400_000),
         quantityOnHand: 3,
       },
     });

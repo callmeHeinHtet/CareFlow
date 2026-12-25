@@ -10,6 +10,7 @@ declare module "next-auth" {
       displayName?: string | null;
       mfaEnrolled: boolean;
       mfaVerified: boolean;
+      localDemo: boolean;
     };
   }
 

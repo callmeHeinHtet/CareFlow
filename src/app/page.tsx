@@ -18,8 +18,10 @@ const roleLabels = {
 export default async function Home() {
   const session = await auth();
   if (!session?.user) redirect("/sign-in");
-  if (!session.user.mfaEnrolled) redirect("/enroll-mfa");
-  if (!session.user.mfaVerified) redirect("/verify-mfa");
+  if (!session.user.localDemo) {
+    if (!session.user.mfaEnrolled) redirect("/enroll-mfa");
+    if (!session.user.mfaVerified) redirect("/verify-mfa");
+  }
 
   const role = session.user.role ? roleLabels[session.user.role] : null;
   if (!role) redirect("/sign-in");

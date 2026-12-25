@@ -5,6 +5,7 @@ import { AccountStatus } from "./generated/prisma/client";
 import { createCareFlowAuthAdapter } from "./server/auth/adapter";
 import { sendCareFlowSignInEmail } from "./server/auth/email";
 import { findEligibleStaff, normalizeStaffEmail } from "./server/auth/invite-policy";
+import { isLocalDemoSession } from "./server/auth/local-demo";
 import { getDb } from "./server/db/client";
 import { getServerEnv } from "./server/env";
 
@@ -68,6 +69,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       session.user.displayName = staff?.displayName ?? user.name ?? user.email;
       session.user.mfaEnrolled = Boolean(user.mfaEnrolledAt);
       session.user.mfaVerified = Boolean(storedSession.mfaVerifiedAt);
+      session.user.localDemo = isLocalDemoSession(session.sessionToken, user.email, staff?.role);
       return session;
     },
   },

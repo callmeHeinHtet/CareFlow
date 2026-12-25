@@ -1,5 +1,7 @@
 import { expect, request, test, type Page } from "@playwright/test";
 import * as OTPAuth from "otpauth";
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
 
 const mailpitUrl = process.env.MAILPIT_URL ?? "http://127.0.0.1:8025";
 
@@ -48,6 +50,7 @@ async function enrollAndEnter(page: Page, email: string, displayName: string, ro
 
   await page.goto(await waitForSignInLink(email));
   await expect(page).toHaveURL(/\/enroll-mfa$/);
+  await expect(page.locator(".clinic-map")).toHaveCount(0);
   await page.getByRole("button", { name: "Start secure setup" }).click();
 
   const secret = (await page.locator(".secret-key code").textContent())?.trim();
@@ -68,9 +71,10 @@ async function enrollAndEnter(page: Page, email: string, displayName: string, ro
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: "Operations overview" })).toBeVisible();
+  await expect(page.locator(".clinic-map, canvas")).toHaveCount(0);
   const identity = page.locator(".staff-identity");
   await expect(identity.getByText(displayName, { exact: true })).toBeVisible();
-  await expect(identity.getByText(role, { exact: true })).toBeVisible();
+  await expect(identity.getByText(`${role} · Demo`, { exact: true })).toBeVisible();
 }
 
 async function signOut(page: Page) {
@@ -95,8 +99,27 @@ test("invited staff complete secure authentication and the multi-role patient jo
   await expect(page).toHaveURL(/\/sign-in(?:\?|$)/);
   await enrollAndEnter(page, "reception@careflow.test", "Aye Aye", "Reception");
 
+  const board = page.getByRole("region", { name: "Visit board" });
+  await expect(board.locator(".visit").first()).toContainText("May Thiri Aung");
+  await board.getByRole("button", { name: /High priority/ }).click();
+  await expect(board.locator(".visit")).toHaveCount(1);
+  await board.getByRole("button", { name: /Active/ }).click();
+  await board.getByLabel("Filter by stage").selectOption("triage");
+  await expect(page.locator(".visit")).toHaveCount(1);
+  await expect(page.locator(".visit")).toContainText("Ko Min Htet");
+  const search = page.getByRole("searchbox", { name: "Search patients" });
+  await board.getByLabel("Filter by stage").blur();
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+  await search.fill("OPD018");
+  await search.press("Enter");
+  await expect(page.getByRole("dialog", { name: "May Thiri Aung" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open triage" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(board.getByLabel("Filter by stage")).toHaveValue("triage");
+
   await page.getByRole("button", { name: "Patients", exact: true }).click();
-  await page.getByRole("button", { name: "Add patient" }).click();
+  await page.getByRole("button", { name: "Register patient" }).click();
   await page.getByLabel("First name").fill("E2E");
   await page.getByLabel("Last name").fill("Patient");
   await page.getByLabel("Date of birth").fill("1990-01-15");
@@ -104,12 +127,11 @@ test("invited staff complete secure authentication and the multi-role patient jo
   await page.getByLabel("Address").fill("42 Browser Test Lane");
   await page.getByLabel("Reason for visit").fill("Release journey verification");
   await page.getByLabel("Initial priority").selectOption("urgent");
-  await page.getByRole("button", { name: "Register patient" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Register patient" }).click();
   await expect(page.getByRole("status")).toContainText("E2E Patient registered");
 
-  const search = page.getByPlaceholder("Search patients, queue or department");
   await search.fill(patientName);
-  const patient = page.getByRole("button", { name: new RegExp(patientName) });
+  const patient = page.locator(".visit-details").filter({ hasText: patientName });
   await expect(patient).toBeVisible();
   await patient.focus();
   await page.keyboard.press("Enter");
@@ -145,16 +167,24 @@ test("invited staff complete secure authentication and the multi-role patient jo
   });
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "Workspaces" })).toBeVisible();
-  await page.getByRole("button", { name: /Patient Queue/ }).click();
+  await page.getByRole("button", { name: "Appointments" }).click();
+  await expect(page.getByRole("heading", { name: "Appointments" })).toBeVisible();
+  await page.getByRole("button", { name: /^Queue/ }).click();
   await expect(page.getByRole("heading", { name: "Patient Queue" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send to triage" })).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Appointments" })).toBeVisible();
 
   await signOut(page);
 
   await enrollAndEnter(page, "nurse@careflow.test", "Maya Win", "Nurse");
-  await page.getByRole("button", { name: /Patient Queue/ }).click();
-  let row = page.locator(".queue-table-row").filter({ hasText: patientName });
+  await page.getByRole("button", { name: `Triage for ${patientName}` }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Queue/ }).click();
+  const row = page.locator(".queue-table-row").filter({ hasText: patientName });
   await row.getByRole("button", { name: "Send to triage" }).click();
   await fillTriage(page);
 
@@ -176,8 +206,7 @@ test("invited staff complete secure authentication and the multi-role patient jo
   await page.getByRole("button", { name: "Save triage" }).click();
   await expect(page.getByRole("status")).toContainText("The visit changed");
   await page.reload();
-  await page.getByRole("button", { name: /Patient Queue/ }).click();
-  row = page.locator(".queue-table-row").filter({ hasText: patientName });
+  await expect(page.getByRole("heading", { name: "Patient Queue" })).toBeVisible();
   await row.getByRole("button", { name: "Send to triage" }).click();
   await fillTriage(page);
   await page.getByRole("button", { name: "Save triage" }).click();
@@ -185,37 +214,69 @@ test("invited staff complete secure authentication and the multi-role patient jo
   await signOut(page);
 
   await enrollAndEnter(page, "doctor@careflow.test", "Dr. Aye Min", "Doctor");
-  await page.getByRole("button", { name: "Consultations" }).click();
-  await expect(page.getByRole("heading", { name: "Consultation", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: new RegExp(patientName) }).click();
-  await page.getByRole("button", { name: "Start consultation" }).click();
+  await page.getByRole("button", { name: "Consultations", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Consultations", exact: true })).toBeVisible();
+  await page.locator(".work-row").filter({ hasText: patientName }).getByRole("button", { name: "Start consultation" }).click();
   await page.getByLabel("Findings").fill("Stable fictional presentation");
   await page.getByLabel("Diagnosis").fill("Fictional release-check diagnosis");
+  await page.getByLabel("Medicine", { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel("Quantity").fill("10");
+  await page.getByLabel("Directions").fill("As directed");
   await page.getByRole("dialog", { name: "Complete consultation" }).locator('.check-options input[type="checkbox"]').first().check();
   await page.getByRole("button", { name: "Complete consultation" }).click();
   await expect(page.getByRole("status")).toContainText(`${patientName} consultation completed`);
   await signOut(page);
 
   await enrollAndEnter(page, "pharmacy@careflow.test", "Thiri Moe", "Pharmacy");
-  await page.getByRole("button", { name: "Inventory" }).click();
+  await page.getByRole("button", { name: `Pharmacy for ${patientName}` }).click();
   const prescription = page.locator(".prescription").filter({ hasText: patientName });
   await prescription.getByRole("button", { name: "Dispense" }).click();
   await expect(page.getByRole("status")).toContainText("Prescription dispensed");
   await signOut(page);
 
   await enrollAndEnter(page, "cashier@careflow.test", "Min Thu", "Cashier");
-  await page.getByRole("button", { name: "Billing", exact: true }).click();
+  await page.getByRole("button", { name: `Billing for ${patientName}` }).click();
   const invoice = page.locator(".invoice").filter({ hasText: patientName });
   await invoice.getByRole("button", { name: "Mark paid" }).click();
   await expect(page.getByRole("status")).toContainText(`${patientName} paid and discharged`);
-  await page.getByPlaceholder("Search patients, queue or department").fill(patientName);
-  await page.getByRole("button", { name: "Patients", exact: true }).click();
-  await expect(page.locator(".patient-row").filter({ hasText: patientName })).toContainText("discharged");
+  await search.fill(patientName);
+  await page.getByRole("button", { name: "View all results" }).click();
+  await expect(page.locator(".patient-row")).toHaveCount(1);
+  await expect(page.locator(".patient-row").filter({ hasText: patientName })).toContainText("Discharged");
   await signOut(page);
 
   await enrollAndEnter(page, "admin@careflow.test", "CareFlow Admin", "Admin");
-  await page.getByRole("button", { name: "Daily Summary" }).click();
-  await expect(page.getByRole("heading", { name: "Daily Summary" })).toBeVisible();
-  await expect(page.getByText("INVOICE_SETTLED", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Activity log" }).click();
+  await expect(page.getByRole("heading", { name: "Activity log" })).toBeVisible();
+  await expect(page.getByText("Invoice paid", { exact: true }).first()).toBeVisible();
+  await signOut(page);
+});
+
+test("a staff member can find and open records beyond the dashboard and first directory page", async ({ page }) => {
+  execFileSync(process.execPath, [resolve("node_modules/tsx/dist/cli.mjs"), "tests/e2e/seed-directory.ts"]);
+  await page.goto("/");
+  await enrollAndEnter(page, "directory@careflow.test", "Directory Test", "Admin");
+  const search = page.getByRole("searchbox", { name: "Search patients" });
+  await search.fill("mrnempty");
+  await search.press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("No visits recorded.");
+  await page.keyboard.press("Escape");
+  await search.fill("past100");
+  await search.press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("Historical visit 0");
+  await page.keyboard.press("Escape");
+  await search.fill("Archived Example");
+  await search.press("Enter");
+  await expect(page.locator(".record-pages")).toContainText("1–25 of 30");
+  await page.setViewportSize({ width: 375, height: 750 });
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.locator(".visit-details")).toHaveCount(5);
+  const oldestVisit = page.locator(".visit-details").filter({ hasText: "PAST-100" });
+  await expect(oldestVisit).toContainText("2025-01-01");
+  await oldestVisit.click();
+  await expect(page.getByRole("dialog")).toContainText("Historical visit 0");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".record-pages")).toContainText("26–30 of 30");
   await signOut(page);
 });

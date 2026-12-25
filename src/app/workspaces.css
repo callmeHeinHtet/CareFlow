@@ -1,0 +1,204 @@
+/* Shared staff lists */
+.queue-table-row, .work-row, .invoice, .audit-row summary, .inventory-row {
+  display: grid;
+  align-items: center;
+  gap: 18px;
+  padding: 16px var(--inset);
+}
+.queue-table-row + .queue-table-row, .work-row + .work-row, .invoice + .invoice,
+.audit-row + .audit-row, .inventory-row + .inventory-row, .prescription + .prescription {
+  border-top: 1px solid var(--line);
+}
+.queue-person, .case-person, :is(.invoice, .prescription) .patient-link { text-align: left; min-height: 44px; }
+.queue-person strong, .case-person strong, :is(.invoice, .prescription) .patient-link strong {
+  display: block;
+  font-size: 17px;
+  letter-spacing: -.015em;
+}
+.queue-person strong, .case-person strong, :is(.invoice, .prescription) .patient-link strong { color: var(--blue-deep); }
+.queue-person:hover strong, .case-person:hover strong, :is(.invoice, .prescription) .patient-link:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:is(.queue-person, .case-person, .invoice, .prescription, .inventory-row, .audit-row) small {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Waiting room */
+.queue-table-row { grid-template-columns: 104px minmax(0, 1fr) auto; }
+.queue-position { display: grid; gap: 2px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.queue-arrival, .stock-expiry { white-space: nowrap; }
+.queue-position strong { font-size: 17px; color: var(--ink); }
+.queue-table-row:first-child { background: var(--blue-soft); border-top-left-radius: inherit; border-top-right-radius: inherit; }
+.queue-table-row:first-child .queue-position { color: var(--blue-deep); }
+.queue-table-row:first-child .queue-position strong { font-size: 21px; color: var(--blue-deep); }
+.queue-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.queue-controls select {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #b9c8da;
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--paper);
+  font-weight: 600;
+}
+.queue-controls select[data-priority="critical"] { color: white; background: var(--red); border-color: var(--red); }
+.queue-controls select[data-priority="urgent"] { color: var(--red); background: var(--red-soft); border-color: #e6acb6; }
+.queue-controls select[data-priority="soon"] { color: var(--amber); background: var(--amber-soft); border-color: #dfbe83; }
+.queue-controls option { background: var(--paper); color: var(--ink); }
+.queue-controls button { min-height: 44px; }
+
+/* Clinical worklists */
+.work-row {
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: minmax(200px, 30%) minmax(0, 1fr) auto;
+}
+.case-person::after { content: ""; position: absolute; inset: 0; }
+.consult-start { position: relative; }
+.case-symptoms { display: flex; align-items: center; gap: 10px; }
+.case-symptoms .priority { flex-shrink: 0; }
+.work-row:has(.case-person:hover) { background: var(--canvas); }
+.case-person:focus-visible { outline-offset: 2px; }
+.work-row > svg { color: var(--blue); }
+.clinical-notes { display: grid; gap: 4px; }
+.clinical-notes small { font-size: 14px; }
+.work-row:only-child { border-radius: inherit; }
+.workflow-allergy { display: flex; gap: 6px; align-items: center; color: var(--red); font-size: 14px; font-weight: 620; }
+.recorded-vitals { display: flex; gap: 4px 16px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.recorded-vitals b { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 620; }
+
+/* Pharmacy */
+.pharmacy-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(342px, 1fr); gap: 20px; align-items: start; }
+.prescription { padding: 16px var(--inset); }
+.prescription-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.prescription .workflow-allergy { padding: 8px; margin-top: 10px; border-radius: 6px; background: var(--red-soft); }
+.med-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.stock-low, .stock-ok { font-size: 14px; font-weight: 630; color: var(--mint); }
+.stock-low { color: var(--amber); }
+.inventory-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding-block: 14px; }
+.inventory-row > div:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Billing */
+.billing-total { color: var(--muted); }
+.billing-total strong { padding-left: 6px; color: var(--ink); font-size: 18px; font-variant-numeric: tabular-nums; }
+.invoice { grid-template-columns: minmax(192px, 1fr) minmax(0, 2.4fr) auto; }
+.line-items { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.line-items dt { color: var(--muted); font-size: 14px; }
+.line-items dd { margin-top: 4px; font-variant-numeric: tabular-nums; }
+.line-items > :last-child dd { font-weight: 680; font-size: 16px; }
+
+/* Activity */
+.audit-search {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  color: var(--muted);
+  width: min(100%, 320px);
+  padding: 0 12px;
+  border: 1px solid #b9c8da;
+  background: var(--paper);
+  border-radius: 9px;
+}
+.audit-search input { width: 100%; min-width: 0; min-height: 44px; color: var(--ink); outline: none; }
+.audit-search input::placeholder { color: var(--muted); }
+.audit-search:focus-within { outline: 3px solid var(--blue-soft); border-color: var(--blue); }
+.audit-row summary {
+  grid-template-columns: 108px minmax(0, 1fr) auto;
+  list-style: none;
+  min-height: 44px;
+  outline-offset: -3px;
+  cursor: pointer;
+}
+.audit-row summary::-webkit-details-marker { display: none; }
+.audit-row summary:hover { background: var(--canvas); }
+.audit-row time { font-weight: 600; font-variant-numeric: tabular-nums; }
+.audit-row time small { font-weight: 450; }
+.audit-toggle { display: flex; align-items: center; gap: 6px; color: var(--blue); font-size: 14px; font-weight: 610; }
+.audit-row[open] svg { transform: rotate(180deg); }
+.audit-row > div { padding: 0 var(--inset) 14px; }
+.audit-row code { font: 13px var(--font-data); }
+
+@media (max-width: 880px) {
+  .pharmacy-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+@container (max-width: 960px) {
+  .invoice { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+  .line-items { grid-column: 1 / -1; }
+  .invoice button.primary-button { grid-area: 1 / 2; }
+}
+@container (max-width: 730px) {
+  .queue-table-row, .work-row, .invoice, .inventory-row, .audit-row summary, .prescription {
+    padding: 7px 12px;
+    gap: 4px 10px;
+  }
+  :is(.queue-person, .case-person, .invoice, .prescription, .inventory-row, .audit-row) small {
+    margin-top: 1px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .queue-person strong, .case-person strong, :is(.invoice, .prescription) .patient-link strong {
+    font-size: 16px;
+    line-height: 1.25;
+  }
+  .queue-table-row { grid-template-columns: 76px minmax(0, 1fr) auto; }
+  .queue-table-row:first-child .queue-position strong { font-size: 18px; }
+  .queue-table-row:has(.queue-controls button) { grid-template-columns: 76px minmax(0, 1fr); }
+  .queue-controls:has(button) { grid-column: 1 / -1; }
+  .queue-controls select, .queue-controls button { flex: auto; padding-inline: 8px; }
+  .work-row { grid-template-columns: 1fr auto; }
+  .clinical-notes { grid-area: 2 / 1 / 3 / -1; gap: 3px; font-size: 14px; }
+  .case-symptoms { gap: 8px; }
+  .consult-start, .work-row > svg { grid-area: 1 / 2; }
+  .recorded-vitals { gap: 2px 10px; font-size: 13px; }
+  .clinical-notes .priority, .prescription .priority { font-size: 13px; padding: 3px 7px; }
+  .prescription .workflow-allergy { padding: 5px; margin-top: 4px; }
+  .med-row { gap: 4px 10px; padding-top: 8px; margin-top: 6px; }
+  .line-items { gap: 6px; font-size: 14px; }
+  .line-items dd { margin-top: 0; }
+}
+@container (max-width: 520px) {
+  .queue-controls { gap: 5px; }
+  .queue-controls button, .consult-start, .invoice button.primary-button, .med-row button { padding-inline: 10px; font-size: 14px; }
+  .consult-start { width: 108px; line-height: 1.2; }
+  .med-row { grid-template-columns: 1fr auto; }
+  .med-row button { grid-area: 1 / 2 / 3 / 3; }
+  .med-row > span { grid-area: 2 / 1; font-size: 13px; }
+  .inventory-row { font-size: 14px; }
+  .line-items { grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+  .line-items dt { font-size: 13px; }
+  .line-items > div { align-self: baseline; }
+  .line-items > div:nth-child(even) { text-align: right; }
+  .line-items > :last-child dd { font-size: 15px; }
+  .audit-row summary { grid-template-columns: 76px 1fr auto; gap: 6px; }
+  .audit-row summary time small { font-size: 12px; }
+  .audit-toggle { font-size: 0; gap: 0; }
+}
+@container (max-width: 350px) {
+  .queue-table-row:not(:has(.queue-controls button)) {
+    grid-template-columns: 1fr auto;
+    gap: 0 8px;
+  }
+  .queue-table-row:not(:has(.queue-controls button)) .queue-position { display: flex; align-items: center; gap: 8px; }
+  .queue-table-row:not(:has(.queue-controls button)) > :is(.priority, .queue-controls) { grid-area: 1 / 2 / 3; }
+  .queue-position strong, .queue-table-row:first-child .queue-position strong { font-size: 15px; }
+  .queue-controls select { padding-inline: 4px; }
+  .queue-controls button { padding-inline: 7px; }
+  .med-row button, .invoice button.primary-button { padding-inline: 8px; }
+}
+@media (max-width: 620px) {
+  .audit-search { width: 100%; }
+  .pharmacy-grid .surface-heading, .billing-panel .surface-heading { padding: 10px 12px; gap: 6px; }
+  .pharmacy-grid .surface-heading h2, .billing-panel .surface-heading h2 { font-size: 17px; }
+}
