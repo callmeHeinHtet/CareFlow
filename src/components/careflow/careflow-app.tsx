@@ -36,6 +36,7 @@ export function CareFlowApp({ role, displayName, initialData }: { role: Role; di
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), [view, query]);
   const [notice, setNotice] = useState("");
+  const [formError, setFormError] = useState("");
   const noticeTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
   const [busy, setBusy] = useState(false);
@@ -71,19 +72,25 @@ export function CareFlowApp({ role, displayName, initialData }: { role: Role; di
     setData((await response.json()).data as DemoState);
   };
 
-  const closeWorkflows = () => {
-    setActive(null);
-    setDirect(false);
+  const closeForm = () => {
+    setFormError("");
     setTriageOpen(false);
     setConsultOpen(false);
     setRegistrationOpen(false);
     setEditOpen(false);
   };
 
+  const closeWorkflows = () => {
+    closeForm();
+    setActive(null);
+    setDirect(false);
+  };
+
   const mutate = async (method: MutationMethod, path: string, body: unknown, message: string) => {
     if (busy) return;
     window.clearTimeout(noticeTimer.current);
     setNotice("");
+    setFormError("");
     setBusy(true);
     try {
       const response = await fetch(path, {
@@ -99,7 +106,9 @@ export function CareFlowApp({ role, displayName, initialData }: { role: Role; di
       setNotice(message);
       noticeTimer.current = window.setTimeout(() => setNotice(""), 4000);
     } catch (error) {
-      setNotice((error as Error).message);
+      const reason = (error as Error).message;
+      if (registrationOpen || editOpen || triageOpen || consultOpen) setFormError(reason);
+      else setNotice(reason);
     } finally {
       setBusy(false);
     }
@@ -185,15 +194,21 @@ export function CareFlowApp({ role, displayName, initialData }: { role: Role; di
                   ? <AuditView data={data} />
                   : <ReferenceSectionView view={view} data={data} onSelect={open} {...shortcuts} />;
 
+  const modalOpen = Boolean(active || registrationOpen);
+  const formProps = {
+    busy,
+    onClose: direct ? closeWorkflows : closeForm,
+    error: formError ? { message: formError, dismiss: () => setFormError("") } : undefined,
+  };
   return <>
-    <AppShell view={view} setView={setView} role={role} displayName={displayName} version={data.generatedAt} onSelect={openResult} query={query} setQuery={setQuery} queueCount={queue.length} modalOpen={Boolean(active || registrationOpen)}>
+    <AppShell view={view} setView={setView} role={role} displayName={displayName} version={data.generatedAt} onSelect={openResult} query={query} setQuery={setQuery} queueCount={queue.length} modalOpen={modalOpen}>
       {content}
     </AppShell>
-    {notice && <div className="live-notice" role="status">{notice}<button aria-label="Dismiss message" onClick={() => setNotice("")}><X size={18} /></button></div>}
+    {!modalOpen && notice && <div className="live-notice" role="status">{notice}<button aria-label="Dismiss message" onClick={() => setNotice("")}><X size={18} /></button></div>}
     {active && !triageOpen && !consultOpen && !editOpen && <PatientDrawer patient={active} onClose={closeWorkflows} onEdit={() => setEditOpen(true)} onTriage={() => setTriageOpen(true)} onConsult={() => setConsultOpen(true)} onView={() => goToVisit(active)} can={can} />}
-    {registrationOpen && <PatientRegistrationDialog departments={data.departments} busy={busy} onClose={() => setRegistrationOpen(false)} onSave={(form) => void mutate("POST", "/api/patients", form, `${form.firstName} ${form.lastName} registered`)} />}
-    {active && editOpen && <PatientEditDialog patient={active} busy={busy} onClose={direct ? closeWorkflows : () => setEditOpen(false)} onSave={(form) => { if (active.patientVersion) void mutate("PATCH", `/api/patients/${active.id}`, { ...form, version: active.patientVersion }, `${active.name} demographics updated`); }} />}
-    {active && triageOpen && <TriageDialog busy={busy} patient={active} onClose={direct ? closeWorkflows : () => setTriageOpen(false)} onSave={(form) => { if (active.visitId && active.visitVersion) void mutate("POST", `/api/visits/${active.visitId}/triage`, { version: active.visitVersion, temperature: Number(form.temperature), bloodPressure: form.bloodPressure, heartRate: Number(form.heartRate), oxygenSat: Number(form.spo2), symptoms: form.symptoms, notes: form.notes, priority: form.priority.toUpperCase() }, `${active.name} advanced to consultation`); }} />}
-    {active && consultOpen && <ConsultationDialog busy={busy} patient={active} data={data} onClose={direct ? closeWorkflows : () => setConsultOpen(false)} onSave={(form) => { if (active.visitId && active.visitVersion) void mutate("POST", `/api/visits/${active.visitId}/consultation`, { ...form, version: active.visitVersion }, `${active.name} consultation completed`); }} />}
+    {registrationOpen && <PatientRegistrationDialog departments={data.departments} {...formProps} onSave={(form) => void mutate("POST", "/api/patients", form, `${form.firstName} ${form.lastName} registered`)} />}
+    {active && editOpen && <PatientEditDialog patient={active} {...formProps} onSave={(form) => { if (active.patientVersion) void mutate("PATCH", `/api/patients/${active.id}`, { ...form, version: active.patientVersion }, `${active.name} demographics updated`); }} />}
+    {active && triageOpen && <TriageDialog {...formProps} patient={active} onSave={(form) => { if (active.visitId && active.visitVersion) void mutate("POST", `/api/visits/${active.visitId}/triage`, { version: active.visitVersion, temperature: Number(form.temperature), bloodPressure: form.bloodPressure, heartRate: Number(form.heartRate), oxygenSat: Number(form.spo2), symptoms: form.symptoms, notes: form.notes, priority: form.priority.toUpperCase() }, `${active.name} advanced to consultation`); }} />}
+    {active && consultOpen && <ConsultationDialog {...formProps} patient={active} data={data} onSave={(form) => { if (active.visitId && active.visitVersion) void mutate("POST", `/api/visits/${active.visitId}/consultation`, { ...form, version: active.visitVersion }, `${active.name} consultation completed`); }} />}
   </>;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import type { DepartmentOption, Patient, Priority } from "../../lib/types";
-import { PriorityField, RecordForm, textValue } from "./workflow-dialogs";
+import { PriorityField, RecordForm, textValue, type FormProps } from "./workflow-dialogs";
 
 type DemographicsInput = {
   firstName: string;
@@ -18,8 +18,6 @@ type RegistrationInput = DemographicsInput & {
   symptoms: string;
   priority: Uppercase<Priority>;
 };
-
-type Props = { busy: boolean; onClose: () => void };
 
 function demographics(fields: FormData): DemographicsInput {
   const allergies = new Map<string, string>();
@@ -60,7 +58,7 @@ function PatientFields({ patient }: { patient?: Patient }) {
   </>;
 }
 
-export function PatientRegistrationDialog({ departments, onSave, ...props }: Props & {
+export function PatientRegistrationDialog({ departments, onSave, ...props }: FormProps & {
   departments: DepartmentOption[]; onSave: (input: RegistrationInput) => void;
 }) {
   return <RecordForm {...props} title="Register patient" subtitle="Use fictional details only. Registration adds a visit to the queue."
@@ -82,10 +80,12 @@ export function PatientRegistrationDialog({ departments, onSave, ...props }: Pro
   </RecordForm>;
 }
 
-export function PatientEditDialog({ patient, onSave, ...props }: Props & {
+export function PatientEditDialog({ patient, onSave, ...props }: FormProps & {
   patient: Patient; onSave: (input: DemographicsInput) => void;
 }) {
-  return <RecordForm {...props} title="Edit demographics" subtitle={`${patient.name} · ${patient.queueNumber || patient.medicalRecordNumber}`}
+  const identifier = patient.queueNumber || patient.medicalRecordNumber;
+  const subtitle = <><strong>{patient.name}</strong>{identifier && <> · <span className="queue-id">{identifier}</span></>}</>;
+  return <RecordForm {...props} title="Edit demographics" subtitle={subtitle}
     action="Save changes" onSave={fields => onSave(demographics(fields))}>
     <PatientFields patient={patient} />
   </RecordForm>;

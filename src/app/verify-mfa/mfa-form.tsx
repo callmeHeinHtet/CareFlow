@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, KeyRound, LifeBuoy } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -24,14 +24,14 @@ export function MfaForm() {
   return (
     <form className="auth-form" onSubmit={submit}>
       <div className="auth-mode" role="tablist" aria-label="Verification method">
-        <button type="button" role="tab" aria-selected={mode === "totp"} className={mode === "totp" ? "active" : ""} onClick={() => { setMode("totp"); setValue(""); setError(""); }}><KeyRound size={15} />Authenticator</button>
-        <button type="button" role="tab" aria-selected={mode === "recovery"} className={mode === "recovery" ? "active" : ""} onClick={() => { setMode("recovery"); setValue(""); setError(""); }}><LifeBuoy size={15} />Recovery code</button>
+        <button type="button" role="tab" aria-selected={mode === "totp"} onClick={() => { setMode("totp"); setValue(""); setError(""); }}>Authenticator</button>
+        <button type="button" role="tab" aria-selected={mode === "recovery"} onClick={() => { setMode("recovery"); setValue(""); setError(""); }}>Recovery code</button>
       </div>
       <label htmlFor="mfa-value">{mode === "totp" ? "Six-digit code" : "One-time recovery code"}</label>
       <input className="auth-code-input mono" id="mfa-value" inputMode={mode === "totp" ? "numeric" : "text"} autoComplete="one-time-code" maxLength={mode === "totp" ? 6 : 16} placeholder={mode === "totp" ? "000000" : "ABCDE-FGHIJ"} value={value} onChange={(event) => setValue(mode === "totp" ? event.target.value.replace(/\D/g, "") : event.target.value.toUpperCase())} required autoFocus />
-      <p className="auth-help">{mode === "totp" ? "Enter the current code shown in your authenticator app." : "Using a recovery code permanently consumes it."}</p>
+      <p className="auth-help">{mode === "totp" ? "Enter the current code shown for CareFlow" : "Each recovery code works only once"}</p>
       {error && <p className="auth-error" role="alert">{error}</p>}
-      <button className="auth-primary" type="submit" disabled={pending || (mode === "totp" && value.length !== 6)}>{pending ? "Verifying…" : "Verify and continue"}<ArrowRight size={17} /></button>
+      <button className="auth-primary" type="submit" disabled={pending || (mode === "totp" && value.length !== 6)}>{pending ? "Verifying…" : "Verify and continue"}<ArrowRight aria-hidden="true" /></button>
     </form>
   );
 }

@@ -106,7 +106,13 @@ function PatientSearch({ version, query, setQuery, onSelect, view, setView, moda
       {failed && <button onClick={retry}>Try again</button>}
       {patients.map(patient =>
         <button key={patient.visitId ?? patient.id} onClick={() => choose(patient)}>
-          <span><strong>{patient.name}</strong><small>{[patient.medicalRecordNumber, patient.queueNumber, patient.department].filter(Boolean).join(" · ")}</small></span>
+          <span>
+            <strong>{patient.name}</strong>
+            <small>
+              {patient.queueNumber && <><span className="queue-id">{patient.queueNumber}</span> · </>}
+              {[patient.medicalRecordNumber, patient.department].filter(Boolean).join(" · ")}
+            </small>
+          </span>
           <span>{patient.noVisits ? "No visits" : stageLabel[patient.stage]}
             {patient.stage === "discharged" && <small>{patient.arrivedAt?.slice(0, 10)}</small>}
           </span>

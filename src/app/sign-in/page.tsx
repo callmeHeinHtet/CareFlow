@@ -15,10 +15,10 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   if (origin) {
     if ((await headers()).get("host") !== new URL(origin).host) redirect(origin + "/sign-in");
     return (
-      <AuthFrame tour={<ClinicTour />} eyebrow="Local demo" title="Welcome to CareFlow" detail="Explore the clinic as an administrator with fictional patient records.">
+      <AuthFrame tour={<ClinicTour />} eyebrow="Local demo" title="Outpatient clinic" detail="Register a patient and follow their visit from triage to discharge">
         <form className="auth-form" action={enterDemo}>
-          {(await searchParams).unavailable && <p className="auth-error" role="alert">The demo admin account is unavailable.</p>}
-          <button className="auth-primary" type="submit">Continue as admin<ArrowRight size={17} /></button>
+          {(await searchParams).unavailable && <p className="auth-error" role="alert">The demo admin account is unavailable</p>}
+          <button className="auth-primary" type="submit">Continue as admin<ArrowRight aria-hidden="true" /></button>
         </form>
       </AuthFrame>
     );
@@ -27,7 +27,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   if (session?.user) redirect("/enroll-mfa");
 
   return (
-    <AuthFrame tour={<ClinicTour />} eyebrow="Staff access" title="Sign in to your shift" detail="We’ll send a secure link to your work email.">
+    <AuthFrame tour={<ClinicTour />} eyebrow="Invited staff only" title="Sign in to your shift" detail="Use the work email on your CareFlow invitation">
       <SignInForm showLocalInbox={process.env.NODE_ENV !== "production"} />
     </AuthFrame>
   );

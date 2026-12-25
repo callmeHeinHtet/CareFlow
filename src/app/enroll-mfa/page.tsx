@@ -12,7 +12,7 @@ export default async function EnrollMfaPage() {
   if (session.user.mfaEnrolled) redirect("/verify-mfa");
 
   return (
-    <AuthFrame eyebrow="Security setup" title="Protect your staff account" detail="CareFlow requires a time-based verification code after every email sign-in.">
+    <AuthFrame eyebrow="Staff account setup" title="Two-step sign-in" detail="After you open your email link, CareFlow asks for a code from your authenticator app">
       <EnrollmentForm />
     </AuthFrame>
   );

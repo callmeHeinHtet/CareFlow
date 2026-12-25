@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ListFilter, LockKeyhole, Search, X } from "lucide-react";
 import type { DemoState, Patient, Priority, Stage } from "../../lib/types";
-import { stageLabel, viewCopy } from "./constants";
+import { priorityLabel, stageLabel, viewCopy } from "./constants";
 import { VisitList, EmptyState, ListTabs, Masthead, PriorityBadge } from "./ui";
 
 type Props = { data: DemoState };
@@ -36,7 +36,7 @@ function Appointments({ data: { patients }, ...actions }: Props & VisitAction) {
       </label>
     </div>
     {shown.length ? <VisitList patients={shown} {...actions} /> :
-      <EmptyState text={patients.length ? "No visits match these filters." : "No registered visits."}
+      <EmptyState text={patients.length ? "No visits match these filters" : "No registered visits"}
         action={patients.length > 0 && <button className="text-button" onClick={() => {
           setDepartment("");
           setFilter("all");
@@ -75,7 +75,7 @@ function Directory({ title, placeholder, query, setQuery, count, total, columns,
     {count ? <table aria-label={title}>
       <thead><tr className="directory-labels">{columns.map(column => <th scope="col" key={column}>{column}</th>)}</tr></thead>
       <tbody>{children}</tbody>
-    </table> : <EmptyState text={total ? "No matches found." : "No entries yet."} />}
+    </table> : <EmptyState text={total ? "No matches found" : "No entries yet"} />}
   </section>;
 }
 
@@ -133,11 +133,11 @@ function Departments({ data: { departments, patients, staff } }: Props) {
   </Directory>;
 }
 
-function ReportRow({ label, count, total }: { label: ReactNode; count: number; total: number }) {
-  return <li>
+function ReportRow({ label, count, total }: { label: string; count: number; total: number }) {
+  return <li className={count ? undefined : "muted"}>
     <span>{label}</span>
     <span className="report-bar" aria-hidden="true"><span style={{width: total ? `${100 * count / total}%` : "0%"}} /></span>
-    <strong>{count}</strong>
+    <strong className="mono">{count}</strong>
   </li>;
 }
 
@@ -153,15 +153,21 @@ function Analytics({ data: { patients, inventory } }: Props) {
         count={patients.filter(patient => patient.stage === stage).length} />)}</ul>
     </section>
     <section className="work-surface">
-      <header className="surface-heading"><h2>Priority in clinic</h2><span>{active.length} active {active.length === 1 ? "visit" : "visits"}</span></header>
-      <ul>{priorities.map(priority => <ReportRow key={priority} label={<PriorityBadge priority={priority} />} total={active.length}
-        count={active.filter(patient => patient.priority === priority).length} />)}</ul>
+      <header className="surface-heading"><h2>Priority</h2><span>{active.length} active {active.length === 1 ? "visit" : "visits"}</span></header>
+      <ul className="priority-totals">{priorities.map(priority => {
+        const count = active.filter(patient => patient.priority === priority).length;
+        return <li key={priority}>
+          {count ? <PriorityBadge priority={priority} /> : <span className="muted">{priorityLabel[priority]}</span>}
+          <small>{active.length ? `${Math.round(count * 100 / active.length)}%` : "—"}</small>
+          <strong className="mono">{count}</strong>
+        </li>;
+      })}</ul>
     </section>
     <section className="work-surface">
       <header className="surface-heading"><h2>Low stock</h2><span>{low.length} of {inventory.length} {inventory.length === 1 ? "medicine" : "medicines"}</span></header>
       {low.length ? <dl>{low.map(item => <div key={item.id}>
         <dt>{item.name}</dt><dd>{item.stock} left · Reorder at {item.reorderAt}</dd>
-      </div>)}</dl> : <p className="muted">{inventory.length ? "All medicines are above their reorder levels." : "No medicines listed."}</p>}
+      </div>)}</dl> : <p className="muted">{inventory.length ? "All medicines are above their reorder levels" : "No medicines listed"}</p>}
     </section>
   </div>;
 }
@@ -170,10 +176,10 @@ function Settings() {
   return <section className="work-surface directory">
     <header className="surface-heading"><h2>Clinic policies</h2><span className="row-actions"><LockKeyhole size={15} />Read only</span></header>
     <dl className="clinic-policies">
-      <div><dt>Staff access</dt><dd>Each role has its own permissions. Staff who sign in by email also verify their identity with a second step.</dd></div>
+      <div><dt>Staff access</dt><dd>Your role determines what you can do. Email sign-in requires a second verification step.</dd></div>
       <div><dt>Patient records</dt><dd>Use fictional details only. If someone changes a record while you edit it, reload and review their changes before saving.</dd></div>
       <div><dt>Queue order</dt><dd>Critical visits come first, followed by urgent, soon and routine visits. Arrival time breaks ties.</dd></div>
-      <div><dt>Audit history</dt><dd>The activity log shows recent events available to your role. Staff cannot edit or remove recorded events.</dd></div>
+      <div><dt>Audit history</dt><dd>Your role determines which events you can see. Staff cannot change or delete entries.</dd></div>
     </dl>
   </section>;
 }

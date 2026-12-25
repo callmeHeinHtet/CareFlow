@@ -7,13 +7,16 @@ import { priorityLabel } from "./constants";
 
 type DialogProps = {
   title: string;
-  subtitle: string;
+  subtitle: ReactNode;
   children: ReactNode;
   busy?: boolean;
+  error?: { message: string; dismiss: () => void };
   onClose: () => void;
 };
 
-export function RecordDialog({ title, subtitle, busy, onClose, children, drawer }: DialogProps & { drawer?: boolean }) {
+export type FormProps = Pick<DialogProps, "busy" | "error" | "onClose">;
+
+export function RecordDialog({ title, subtitle, busy, error, onClose, children, drawer }: DialogProps & { drawer?: boolean }) {
   const panel = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     // Keep the original opener through drawer → edit form → drawer transitions.
@@ -34,7 +37,7 @@ export function RecordDialog({ title, subtitle, busy, onClose, children, drawer 
     if (drawer && event.target === event.currentTarget) onClose();
   }}>
     <section className={drawer ? "detail-drawer" : "modal"} ref={panel} tabIndex={-1} role="dialog"
-      aria-modal="true" aria-labelledby="record-title" aria-busy={busy} onKeyDown={event => {
+      aria-modal="true" aria-labelledby="record-title" aria-describedby="record-subtitle" aria-busy={busy} onKeyDown={event => {
         if (event.key === "Escape" && !busy) onClose();
         if (event.key !== "Tab") return;
         const controls = event.currentTarget.querySelectorAll<HTMLElement>("button:enabled, input:enabled, select:enabled, textarea:enabled");
@@ -50,9 +53,16 @@ export function RecordDialog({ title, subtitle, busy, onClose, children, drawer 
         }
       }}>
       <header className="record-header">
-        <div><h2 id="record-title">{title}</h2><p>{subtitle}</p></div>
-        <button className="icon-button" onClick={onClose} disabled={busy} aria-label={drawer ? "Close patient details" : "Close dialog"}><X size={21} /></button>
+        <div><h2 id="record-title">{title}</h2><p id="record-subtitle">{subtitle}</p></div>
+        <button className="icon-button" onClick={onClose} disabled={busy} aria-label={drawer ? "Close patient details" : "Close dialog"}><X size={18} /></button>
       </header>
+      {!drawer && <div className="record-error">
+        <span role="status">{error?.message}</span>
+        {error && <button type="button" className="text-button" aria-label="Dismiss message" onClick={() => {
+          panel.current?.focus({ preventScroll: true });
+          error.dismiss();
+        }}>Dismiss</button>}
+      </div>}
       {children}
     </section>
   </div>;
@@ -103,28 +113,32 @@ export function AllergyAlert({ patient }: { patient: Patient }) {
 export function Vitals({ patient: { vitals } }: { patient: Patient }) {
   if (!vitals) return null;
   return <dl className="visit-vitals">
-    <div><dt>Temperature</dt><dd>{vitals.temperature} °C</dd></div>
-    <div><dt>Blood pressure</dt><dd>{vitals.bloodPressure}</dd></div>
-    <div><dt>Heart rate</dt><dd>{vitals.heartRate} bpm</dd></div>
-    <div><dt>SpO₂</dt><dd>{vitals.spo2}%</dd></div>
+    <div><dt>Temperature</dt><dd><span className="mono">{vitals.temperature}</span> °C</dd></div>
+    <div><dt>Blood pressure</dt><dd className="mono">{vitals.bloodPressure}</dd></div>
+    <div><dt>Heart rate</dt><dd><span className="mono">{vitals.heartRate}</span> bpm</dd></div>
+    <div><dt>SpO₂</dt><dd><span className="mono">{vitals.spo2}</span>%</dd></div>
   </dl>;
 }
 
-type VisitProps = { patient: Patient; onClose: () => void; busy?: boolean };
+function VisitSubtitle({ patient }: { patient: Patient }) {
+  return <><strong>{patient.name}</strong> · <span className="queue-id">{patient.queueNumber}</span> · {patient.department}</>;
+}
+
+type VisitProps = FormProps & { patient: Patient };
 type TriageInput = {
   temperature: string; bloodPressure: string; heartRate: string; spo2: string;
   symptoms: string; notes: string; priority: Priority;
 };
 
 export function TriageDialog({ patient, onSave, ...props }: VisitProps & { onSave: (data: TriageInput) => void }) {
-  return <RecordForm {...props} title="Record triage" action="Save triage" subtitle={`${patient.name} · ${patient.queueNumber} · ${patient.department}`}
+  return <RecordForm {...props} title="Record triage" action="Save triage" subtitle={<VisitSubtitle patient={patient} />}
     onSave={fields => onSave({
       temperature: textValue(fields, "temperature"), bloodPressure: textValue(fields, "bloodPressure"),
       heartRate: textValue(fields, "heartRate"), spo2: textValue(fields, "spo2"),
       symptoms: textValue(fields, "symptoms"), notes: textValue(fields, "notes"), priority: textValue(fields, "priority") as Priority,
     })}>
     <AllergyAlert patient={patient} />
-    <div className="form-grid form-vitals">
+    <div className="form-grid form-vitals" role="group" aria-label="Vital signs">
       <label className="field">Temperature (°C)<input name="temperature" type="number" step="any" min="30" max="45" inputMode="decimal" required /></label>
       <label className="field">Blood pressure<input name="bloodPressure" pattern="[0-9]{2,3}/[0-9]{2,3}" maxLength={7} placeholder="120/80" title="Enter two numbers separated by a slash" required /></label>
       <label className="field">Heart rate (bpm)<input name="heartRate" type="number" min="20" max="250" inputMode="numeric" required /></label>
@@ -148,7 +162,7 @@ export function ConsultationDialog({ patient, data, onSave, ...props }: VisitPro
   data: DemoState; onSave: (data: ConsultationInput) => void;
 }) {
   const [medicine, setMedicine] = useState("");
-  return <RecordForm {...props} title="Complete consultation" action="Complete consultation" subtitle={`${patient.name} · ${patient.queueNumber} · ${patient.department}`}
+  return <RecordForm {...props} title="Complete consultation" action="Complete consultation" subtitle={<VisitSubtitle patient={patient} />}
     onSave={fields => onSave({
       findings: textValue(fields, "findings"), diagnosis: textValue(fields, "diagnosis"),
       prescriptions: medicine ? [{ medicationId: medicine, quantity: Number(fields.get("quantity")), directions: textValue(fields, "directions") }] : [],

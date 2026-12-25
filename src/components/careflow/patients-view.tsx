@@ -58,7 +58,7 @@ export function PatientsView({ query, version, onSelect, onAction, actionLabel, 
   }
 
   return <>
-    <Masthead title="Patients" detail="Search by name, phone, MRN, queue or department." action={<div className="row-actions">
+    <Masthead title="Patients" detail="Search by name, phone, MRN, queue or department" action={<div className="row-actions">
       <button className="secondary-button" disabled={!total || exporting} onClick={exportList}><Download size={16} />{exporting ? "Exporting…" : "Export CSV"}</button>
       {onRegister && <button className="primary-button" onClick={onRegister}><Plus size={17} />Register patient</button>}
     </div>} />
@@ -76,10 +76,10 @@ export function PatientsView({ query, version, onSelect, onAction, actionLabel, 
           </select>
         </label>
       </div>
-      {failed ? <EmptyState text="Couldn’t load patient records." action={<button className="text-button" onClick={retry}>Try again</button>} />
+      {failed ? <EmptyState text="Couldn’t load patient records" action={<button className="text-button" onClick={retry}>Try again</button>} />
         : !results ? <p className="records-loading" aria-live="polite">Searching patient records…</p>
         : results.items.length ? <VisitList patients={results.items} directory onSelect={onSelect} onAction={onAction} actionLabel={actionLabel} />
-        : <EmptyState text="No patients match these filters." action={
+        : <EmptyState text="No patients match these filters" action={
           <button className="text-button" onClick={() => { setFilter("all"); setOffset(0); clearSearch(); }}>Show all patients</button>
         } />}
       {results && (offset > 0 || total > pageSize) && <nav className="record-pages" aria-label="Patient pages">

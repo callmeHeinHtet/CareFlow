@@ -1,5 +1,7 @@
 import type { Patient, Priority } from "./types";
 
+export const recentVisitLimit = 25;
+
 const priorityRank: Record<Priority, number> = { critical: 0, urgent: 1, soon: 2, routine: 3 };
 
 export function orderQueue(patients: Patient[]) {

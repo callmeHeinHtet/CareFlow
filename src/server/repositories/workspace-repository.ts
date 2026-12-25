@@ -1,5 +1,6 @@
 import type { PrismaClient, StaffRole } from "../../generated/prisma/client";
 import { patientFromVisit } from "../../lib/visit-patient";
+import { recentVisitLimit } from "../../lib/visit-list";
 import type { DemoState, Role } from "../../lib/types";
 import { decimalToNumber } from "../serializers/patient";
 import { listAuditEvents } from "./audit-repository";
@@ -19,7 +20,7 @@ export async function getWorkspaceSnapshot(
   actor: { actorUserId: string; role: StaffRole },
 ): Promise<DemoState> {
   const [visits, medications, services, departments, staff, audit] = await Promise.all([
-    listVisits(db, { limit: 25 }),
+    listVisits(db, { limit: recentVisitLimit }),
     db.medication.findMany({
       where: { active: true },
       include: { lots: { orderBy: { expiresAt: "asc" } } },

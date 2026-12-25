@@ -57,7 +57,8 @@ export function VisitList<T extends PatientRow = Patient>({ patients, onSelect, 
   return <div className={directory ? "visits directory-visits" : "visits"}>
     <div className="visit-columns" aria-hidden="true">
       <span>Patient</span><span>Department</span><span>{directory ? "Phone" : "Arrival"}</span>
-        <span>Stage</span><span>{directory ? "Priority / date" : "Priority"}</span>
+      <span>Stage</span><span>{directory ? "Priority / date" : "Priority"}</span>
+      <span className="visit-action-label">Action</span>
     </div>
     {patients.map(patient => {
       const { stage, noVisits, medicalRecordNumber } = patient;
@@ -69,16 +70,16 @@ export function VisitList<T extends PatientRow = Patient>({ patients, onSelect, 
         <button className="visit-details" onClick={() => onSelect(patient)}>
           <span className="visit-person">
             <strong>{patient.name}</strong>
-            <small>{noVisits ? medicalRecordNumber ?? "No MRN" : patient.queueNumber}
+            <small><span className="queue-id">{noVisits ? medicalRecordNumber ?? "No MRN" : patient.queueNumber}</span>
               {directory && !noVisits && medicalRecordNumber && <span className="visit-mrn"> · {medicalRecordNumber}</span>}
               <span className="visit-age"> · {patient.age} yrs · {patient.sex}</span>
             </small>
           </span>
           <span className="visit-dept">{noVisits ? "—" : patient.department}</span>
           {directory ? <span className="visit-time">{patient.phone}</span> :
-            <time className="visit-time"><span className="sr-only">Arrival </span>{noVisits ? "—" : patient.arrival}</time>}
+            <time className="visit-time mono"><span className="sr-only">Arrival </span>{noVisits ? "—" : patient.arrival}</time>}
           {noVisits || !Icon ? <span className="visit-stage muted">No visits</span> :
-            <span className={`visit-stage stage-${stage}`}><Icon aria-hidden="true" size={16} />{stageLabel[stage]}</span>}
+            <span className="visit-stage"><Icon aria-hidden="true" />{stageLabel[stage]}</span>}
           {active && patient.priority ? <PriorityBadge priority={patient.priority} /> :
             directory && patient.arrivedAt ? <time className="visit-closed" dateTime={patient.arrivedAt.slice(0, 10)}>
               <span className="sr-only">Visit date </span>{patient.arrivedAt.slice(0, 10)}
@@ -94,7 +95,10 @@ export function VisitList<T extends PatientRow = Patient>({ patients, onSelect, 
 }
 
 export function PatientLink({ patient, onSelect }: { patient: Patient; onSelect: (patient: Patient) => void }) {
-  return <button className="patient-link" onClick={() => onSelect(patient)}><strong>{patient.name}</strong><small>{patient.queueNumber} · {patient.department}</small></button>;
+  return <button className="patient-link" onClick={() => onSelect(patient)}>
+    <strong>{patient.name}</strong>
+    <small><span className="queue-id">{patient.queueNumber}</span> · {patient.department}</small>
+  </button>;
 }
 
 export function RowArrow() { return <ArrowRight size={16} aria-hidden="true" />; }

@@ -1,6 +1,6 @@
 import { ArrowRight, CalendarDays, ChevronRight, HeartPulse, ListFilter, PackageOpen, Pill, Plus, Receipt, Stethoscope } from "lucide-react";
 import { useState } from "react";
-import { highPriority, orderQueue } from "../../lib/visit-list";
+import { highPriority, orderQueue, recentVisitLimit } from "../../lib/visit-list";
 import type { DemoState, Patient, Role, Stage } from "../../lib/types";
 import { stageLabel, type ViewId } from "./constants";
 import { EmptyState, ListTabs, VisitList } from "./ui";
@@ -44,8 +44,12 @@ export function OverviewView({ data, onView, onSelect, onAction, actionLabel, on
   const shortcut = worklists.find(item => item.role === role);
   return <>
     <div className="masthead overview-head">
-      <div><h1>Operations overview</h1>
-        <p className="masthead-detail"><CalendarDays size={16} />{dateLabel}<span>Fictional records only</span></p>
+      <div><h1>Clinic overview</h1>
+        <p className="masthead-detail">
+          <CalendarDays />{dateLabel}
+          {patients.length === recentVisitLimit && <span>Latest {recentVisitLimit} visits</span>}
+          <span>Fictional records only</span>
+        </p>
       </div>
       <div className="row-actions">
         <button className="secondary-button" onClick={() => onView("queue")}>Open queue <ArrowRight size={16} /></button>
@@ -66,17 +70,17 @@ export function OverviewView({ data, onView, onSelect, onAction, actionLabel, on
           </label>}
         </div>
         {shown.length ? <VisitList patients={shown} onSelect={onSelect} onAction={onAction} actionLabel={actionLabel} /> :
-          <EmptyState text={stage ? "No visits at this stage." : tab === "priority" ? "No urgent or critical visits." : tab === "active" ? "No active visits." : "No discharged patients."}
+          <EmptyState text={stage ? "No visits at this stage" : tab === "priority" ? "No urgent or critical visits" : tab === "active" ? "No active visits" : "No discharged patients"}
             action={stage && <button className="text-button" onClick={() => setStage("")}>Show all stages</button>} />}
       </section>
       <aside className="overview-side">
         <section className="work-surface shortcuts">
           <h2>Worklists</h2>
           {worklists.map(({ id, icon: Icon, label }) => <button key={id} onClick={() => onView(id)}>
-            <span className={`work-icon stage-${id}`}><Icon size={19} /></span>
+            <Icon aria-hidden="true" />
             {label}
             <strong>{active.filter(patient => patient.stage === id || (id === "triage" && patient.stage === "waiting")).length}</strong>
-            <ChevronRight size={17} />
+            <ChevronRight aria-hidden="true" />
           </button>)}
           {lowStock.length > 0 && <button className="stock-alert" onClick={() => onView("pharmacy")}>
             <PackageOpen size={19} />{lowStock.length} low-stock {lowStock.length === 1 ? "item" : "items"}<ArrowRight size={16} />
@@ -89,7 +93,7 @@ export function OverviewView({ data, onView, onSelect, onAction, actionLabel, on
             return <div key={id}>
               <span>{name}</span>
               <progress aria-label={name} max={Math.max(1, capacity)} value={used} />
-              <span>{used} / {capacity}</span>
+              <span className="mono">{used} / {capacity}</span>
             </div>;
           })}
         </section>

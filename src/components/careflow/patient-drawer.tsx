@@ -22,7 +22,10 @@ export function PatientDrawer({ patient, onClose, onEdit, onTriage, onConsult, o
   const showTriage = can(["Nurse", "Doctor"]) && (patient.vitals || patient.triageNotes);
   const showConsult = can(["Nurse", "Doctor", "Pharmacy"]) && (patient.findings || patient.diagnosis || patient.followUp || patient.labs.length);
 
-  const subtitle = [patient.queueNumber, patient.medicalRecordNumber, `${patient.age} years`, patient.sex, patient.department].filter(Boolean).join(" · ");
+  const subtitle = <>
+    {patient.queueNumber && <><span className="queue-id">{patient.queueNumber}</span> · </>}
+    {[patient.medicalRecordNumber, `${patient.age} years`, patient.sex, patient.department].filter(Boolean).join(" · ")}
+  </>;
   return <RecordDialog drawer title={patient.name} subtitle={subtitle} onClose={onClose}>
     <div className="record-body">
       {patient.noVisits ? <p>No visits recorded.</p> : <div className="record-stage">
@@ -56,9 +59,9 @@ export function PatientDrawer({ patient, onClose, onEdit, onTriage, onConsult, o
       </section>
     </div>
     <footer className="record-actions">
-      {can(["Reception", "Nurse"]) && <button className="secondary-button" onClick={onEdit}><Pencil size={16} />Edit demographics</button>}
-      {canTriage && <button className="primary-button" onClick={onTriage}><HeartPulse size={16} />Open triage</button>}
-      {canConsult && <button className="primary-button" onClick={onConsult}><Stethoscope size={16} />Start consultation</button>}
+      {can(["Reception", "Nurse"]) && <button className="secondary-button" onClick={onEdit}><Pencil size={18} />Edit demographics</button>}
+      {canTriage && <button className="primary-button" onClick={onTriage}><HeartPulse size={18} />Open triage</button>}
+      {canConsult && <button className="primary-button" onClick={onConsult}><Stethoscope size={18} />Start consultation</button>}
       {patient.stage === "pharmacy" && can(["Pharmacy", "Doctor"]) && <button className="primary-button" onClick={() => { onClose(); onView("pharmacy"); }}>View pharmacy</button>}
       {patient.stage === "billing" && can(["Cashier", "Doctor", "Pharmacy"]) && <button className="primary-button" onClick={() => { onClose(); onView("billing"); }}>View billing</button>}
     </footer>

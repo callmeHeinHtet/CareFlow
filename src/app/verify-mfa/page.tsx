@@ -12,7 +12,7 @@ export default async function VerifyMfaPage() {
   if (session.user.mfaVerified) redirect("/");
 
   return (
-    <AuthFrame eyebrow="Second verification" title="Confirm it’s you" detail="This extra step protects patient operations if an email link is intercepted.">
+    <AuthFrame eyebrow="Staff access" title="Verify your sign-in" detail="Use your authenticator app or a saved recovery code">
       <MfaForm />
     </AuthFrame>
   );

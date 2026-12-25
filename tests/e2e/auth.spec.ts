@@ -70,7 +70,7 @@ async function enrollAndEnter(page: Page, email: string, displayName: string, ro
   await page.getByRole("button", { name: "Enter CareFlow" }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { name: "Operations overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Clinic overview" })).toBeVisible();
   await expect(page.locator(".clinic-map, canvas")).toHaveCount(0);
   const identity = page.locator(".staff-identity");
   await expect(identity.getByText(displayName, { exact: true })).toBeVisible();
@@ -172,7 +172,7 @@ test("invited staff complete secure authentication and the multi-role patient jo
   await page.getByRole("button", { name: "Appointments" }).click();
   await expect(page.getByRole("heading", { name: "Appointments" })).toBeVisible();
   await page.getByRole("button", { name: /^Queue/ }).click();
-  await expect(page.getByRole("heading", { name: "Patient Queue" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Patient queue" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send to triage" })).toHaveCount(0);
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Appointments" })).toBeVisible();
@@ -203,10 +203,19 @@ test("invited staff complete secure authentication and the multi-role patient jo
     if (!response.ok) throw new Error(`Concurrent priority update failed with ${response.status}`);
   }, patientName);
 
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Save triage" }).click();
-  await expect(page.getByRole("status")).toContainText("The visit changed");
+  const conflict = page.getByRole("dialog").getByRole("status");
+  await expect(conflict).toContainText("The visit changed");
+  await expect(page.getByRole("button", { name: "Close dialog" })).toBeInViewport();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Dismiss message" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(conflict).toBeEmpty();
+  await expect(page.getByLabel("Nursing notes")).toHaveValue("Release journey observations");
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Patient Queue" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Patient queue" })).toBeVisible();
   await row.getByRole("button", { name: "Send to triage" }).click();
   await fillTriage(page);
   await page.getByRole("button", { name: "Save triage" }).click();
@@ -274,6 +283,11 @@ test("a staff member can find and open records beyond the dashboard and first di
   await expect(page.locator(".visit-details")).toHaveCount(5);
   const oldestVisit = page.locator(".visit-details").filter({ hasText: "PAST-100" });
   await expect(oldestVisit).toContainText("2025-01-01");
+  const shortcut = page.getByRole("button", { name: "Edit for Archived Example" }).first();
+  await expect(shortcut).toBeVisible();
+  const bounds = await shortcut.boundingBox();
+  expect(bounds?.height).toBeGreaterThanOrEqual(44);
+  expect(bounds?.width).toBeGreaterThanOrEqual(44);
   await oldestVisit.click();
   await expect(page.getByRole("dialog")).toContainText("Historical visit 0");
   await page.keyboard.press("Escape");

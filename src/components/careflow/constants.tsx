@@ -38,20 +38,12 @@ export const navItems = [
 export const stageLabel: Record<Stage, string> = { registration: "Registration", waiting: "Waiting", triage: "Triage", consultation: "Consultation", pharmacy: "Pharmacy", billing: "Billing", discharged: "Discharged" };
 export const priorityLabel: Record<Priority, string> = { critical: "Critical", urgent: "Urgent", soon: "Soon", routine: "Routine" };
 export type ViewId = (typeof navItems)[number]["id"];
-export const viewCopy: Record<ViewId, { title: string; detail: string }> = {
-  overview: { title: "Operations overview", detail: "Today’s clinic activity at a glance." },
-  appointments: { title: "Appointments", detail: "Recent arrivals, newest first. Times are in UTC." },
-  patients: { title: "Patients", detail: "Fictional records · select a patient to inspect their journey." },
-  queue: { title: "Patient Queue", detail: "Priority-sorted patients currently moving through OPD." },
-  triage: { title: "Triage", detail: "Record observations before consultation." },
-  consultation: { title: "Consultations", detail: "Review triage notes and record findings." },
-  pharmacy: { title: "Pharmacy", detail: "Monitor medicine stock and fulfill prescriptions." },
-  billing: { title: "Billing", detail: "Review line items, then mark the visit paid to discharge the patient." },
-  services: { title: "Services", detail: "Consultation and lab fees." },
-  audit: { title: "Activity log", detail: "Recent activity visible to your role." },
-  analytics: { title: "Analytics", detail: "Visits and medicine stock." },
-  users: { title: "Staff", detail: "Staff access and role assignments." },
-  departments: { title: "Departments", detail: "Department staffing and utilization." },
-  settings: { title: "Settings", detail: "Current access and record policies." },
+export const viewCopy = {
+  appointments: { title: "Appointments", detail: "Recent arrivals, newest first · Times in UTC" },
+  services: { title: "Services", detail: "Consultation and laboratory fees in MMK" },
+  analytics: { title: "Analytics", detail: "Recent visits and current medicine stock" },
+  users: { title: "Staff", detail: "Roles, departments and availability" },
+  departments: { title: "Departments", detail: "Doctors, recent visits and capacity" },
+  settings: { title: "Settings", detail: "Staff access and record policies" },
 };
 export { Activity, ShieldCheck };
