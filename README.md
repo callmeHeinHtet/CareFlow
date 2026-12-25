@@ -2,7 +2,7 @@
 
 A hospital operations demo built with **Next.js, TypeScript, PostgreSQL and Prisma**. Six staff roles share one visit record from registration to discharge. If two cashiers try to settle the same invoice, only one payment can go through.
 
-[Run locally](#run-locally) · [Follow a payment](#follow-a-payment) · [Browser walkthrough](tests/e2e/auth.spec.ts) · [CI runs](https://github.com/callmeHeinHtet/careflow/actions/workflows/ci.yml)
+[Run locally](#run-locally) · [Follow a payment](#follow-a-payment) · [Browser walkthrough](tests/e2e/auth.spec.ts) · [CI runs](https://github.com/callmeHeinHtet/CareFlow/actions/workflows/ci.yml)
 
 **Fictional records only.** CareFlow is a portfolio project without clinical certification. Never enter real patient data.
 
