@@ -15,11 +15,20 @@ export type AuditEntry = {
 export type Prescription = { id?: string; medicineId: string; quantity: number; directions: string; status: "ordered" | "dispensed" };
 export type Billing = { consultation: number; labs: number; medication: number; status: "unpaid" | "paid" };
 export type Patient = {
+  medicalRecordNumber?: string;
+  noVisits?: boolean;
   id: string; patientVersion?: number; visitId?: string; visitVersion?: number; invoiceVersion?: number; departmentId?: string; queueNumber: string; name: string; firstName?: string; lastName?: string; dateOfBirth?: string; age: number; sex: "F" | "M" | "OTHER"; phone: string; address: string;
   allergies: string[]; department: string; stage: Stage; priority: Priority; arrivedAt?: string; arrival: string; symptoms: string;
   vitals?: { temperature: string; bloodPressure: string; heartRate: string; spo2: string };
   triageNotes?: string; findings?: string; diagnosis?: string; prescriptions: Prescription[]; labs: string[]; followUp?: string; billing: Billing;
 };
+type VisitFields = "visitId" | "queueNumber" | "stage" | "priority" | "arrival" | "arrivedAt" | "department";
+export type PatientRow = Pick<Patient, "id" | "medicalRecordNumber" | "age" | "sex" | "name" | "phone"> & (
+  Pick<Patient, VisitFields | "noVisits"> | ({ noVisits: true } & Record<VisitFields, null>)
+);
+export type PatientFilter = "all" | "active" | "priority" | "discharged";
+export type PatientSort = "name" | "newest";
+export type PatientResults = { items: PatientRow[]; counts: Record<PatientFilter, number> };
 export type InventoryItem = { id: string; name: string; form: string; stock: number; reorderAt: number; expiry: string; unitPrice: number };
 export type DepartmentOption = { id: string; code: string; name: string; capacity: number; active: boolean };
 export type ClinicalServiceOption = { id: string; code: string; name: string; type: "CONSULTATION" | "LAB"; unitPrice: number; departmentId: string | null; department: string | null };

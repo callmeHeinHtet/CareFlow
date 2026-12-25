@@ -3,7 +3,8 @@
 import { ArrowRight, ChevronDown, LayoutGrid, LogOut, Search, X } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
-import type { Patient, Role } from "../../lib/types";
+import { usePatientSearch } from "./patient-search";
+import type { PatientRow, Role } from "../../lib/types";
 import { Brand } from "../brand";
 import { navItems, stageLabel, type ViewId } from "./constants";
 
@@ -13,10 +14,10 @@ type Props = {
   role: Role;
   displayName: string;
   queueCount: number;
-  patients: Patient[];
+  version: string;
   query: string;
   setQuery: (value: string) => void;
-  onSelect: (patient: Patient) => void;
+  onSelect: (patient: PatientRow) => void;
   modalOpen: boolean;
   children: React.ReactNode;
 };
@@ -27,11 +28,21 @@ const groups: { title: string; views: ViewId[] }[] = [
   { title: "Reports & settings", views: ["analytics", "audit", "settings"] },
 ];
 
-function PatientSearch({ patients, query, setQuery, onSelect, view, setView, modalOpen }:
-  Pick<Props, "patients" | "query" | "setQuery" | "onSelect" | "view" | "setView" | "modalOpen">) {
+function PatientSearch({ version, query, setQuery, onSelect, view, setView, modalOpen }:
+  Pick<Props, "version" | "query" | "setQuery" | "onSelect" | "view" | "setView" | "modalOpen">) {
   const input = useRef<HTMLInputElement>(null);
   const [focused, setFocused] = useState(false);
-  const showResults = focused && query.trim() && view !== "patients";
+  const showResults = focused && !!query.trim() && view !== "patients";
+  const submit = useRef("");
+  const { results, failed, retry } = usePatientSearch(showResults ? { query, limit: 5, sort: "newest" } : null, version, page => {
+    // Enter may arrive before the debounced database response.
+    if (submit.current !== query || !showResults) return;
+    submit.current = "";
+    if (page.counts.all === 1) choose(page.items[0]);
+    else if (page.counts.all) viewResults();
+  });
+  const patients = results?.items ?? [];
+  const total = results?.counts.all ?? 0;
 
   useEffect(() => {
     const find = (event: KeyboardEvent) => {
@@ -45,30 +56,37 @@ function PatientSearch({ patients, query, setQuery, onSelect, view, setView, mod
     return () => window.removeEventListener("keydown", find);
   }, [modalOpen]);
 
-  function choose(patient: Patient) {
-    setFocused(false);
-    setQuery("");
+  function choose(patient: PatientRow) {
+    submit.current = "";
     input.current?.focus();
+    setFocused(false);
     onSelect(patient);
   }
 
   function viewResults() {
+    submit.current = "";
+    input.current?.blur();
     setFocused(false);
     setView("patients", true);
   }
 
+  function clearSearch() {
+    submit.current = "";
+    setQuery("");
+    input.current?.focus();
+  }
+
   return <div className="patient-search" role="search"
     onFocus={() => setFocused(true)}
-    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) { submit.current = ""; setFocused(false); } }}
     onKeyDown={event => {
-      if (event.key === "Escape") {
-        setQuery("");
-        input.current?.focus();
-      }
+      if (event.key === "Escape") clearSearch();
       if (!showResults) return;
-      if (event.key === "Enter" && event.target === input.current && patients.length) {
-        if (patients.length === 1) choose(patients[0]);
-        else viewResults();
+      if (event.key === "Enter" && event.target === input.current && !event.nativeEvent.isComposing) {
+        event.preventDefault();
+        if (!results) { submit.current = query; if (failed) retry(); }
+        else if (total === 1) choose(patients[0]);
+        else if (total) viewResults();
       }
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
@@ -78,16 +96,20 @@ function PatientSearch({ patients, query, setQuery, onSelect, view, setView, mod
       }
     }}>
     <Search size={19} />
-    <input ref={input} aria-label="Search patients" placeholder="Search patients" title="Find by name, phone, queue number or department"
-      autoComplete="off" type="search" value={query} onChange={event => setQuery(event.target.value)} />
+    <input ref={input} aria-label="Search patients" placeholder="Search patients" title="Find by name, record number, phone, queue number or department"
+      autoComplete="off" type="search" maxLength={180} value={query} onChange={event => { submit.current = ""; setFocused(true); setQuery(event.target.value); }} />
     {!query && <kbd aria-hidden="true">/</kbd>}
-    {query && <button aria-label="Clear search" onClick={() => { setQuery(""); input.current?.focus(); }}><X size={18} /></button>}
+    {query && <button aria-label="Clear search" onClick={clearSearch}><X size={18} /></button>}
     {showResults && <div className="search-results">
-      <div aria-live="polite">{patients.length ? `${patients.length} matching ${patients.length === 1 ? "visit" : "visits"}` : "No matching patients"}</div>
-      {patients.slice(0, 5).map(patient =>
+      <div aria-live="polite">{failed ? "Couldn’t search patient records." : !results ? "Searching all records…" :
+        total ? `${total} matching ${total === 1 ? "record" : "records"}` : "No matching patients"}</div>
+      {failed && <button onClick={retry}>Try again</button>}
+      {patients.map(patient =>
         <button key={patient.visitId ?? patient.id} onClick={() => choose(patient)}>
-          <span><strong>{patient.name}</strong><small>{patient.queueNumber} · {patient.department}</small></span>
-          <span>{stageLabel[patient.stage]}</span>
+          <span><strong>{patient.name}</strong><small>{[patient.medicalRecordNumber, patient.queueNumber, patient.department].filter(Boolean).join(" · ")}</small></span>
+          <span>{patient.noVisits ? "No visits" : stageLabel[patient.stage]}
+            {patient.stage === "discharged" && <small>{patient.arrivedAt?.slice(0, 10)}</small>}
+          </span>
         </button>
       )}
       {patients.length > 0 && <button className="all-results" onClick={viewResults}>

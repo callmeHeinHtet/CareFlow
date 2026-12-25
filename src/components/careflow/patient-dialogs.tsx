@@ -85,7 +85,7 @@ export function PatientRegistrationDialog({ departments, onSave, ...props }: Pro
 export function PatientEditDialog({ patient, onSave, ...props }: Props & {
   patient: Patient; onSave: (input: DemographicsInput) => void;
 }) {
-  return <RecordForm {...props} title="Edit demographics" subtitle={`${patient.name} · ${patient.queueNumber}`}
+  return <RecordForm {...props} title="Edit demographics" subtitle={`${patient.name} · ${patient.queueNumber || patient.medicalRecordNumber}`}
     action="Save changes" onSave={fields => onSave(demographics(fields))}>
     <PatientFields patient={patient} />
   </RecordForm>;

@@ -1,33 +1,32 @@
-import { useState, type ReactNode } from "react";
-import { ListFilter, LockKeyhole, Search } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { ListFilter, LockKeyhole, Search, X } from "lucide-react";
 import type { DemoState, Patient, Priority, Stage } from "../../lib/types";
 import { stageLabel, viewCopy } from "./constants";
-import { VisitList, EmptyState, Masthead, PriorityBadge } from "./ui";
+import { VisitList, EmptyState, ListTabs, Masthead, PriorityBadge } from "./ui";
 
 type Props = { data: DemoState };
-type VisitAction = { onSelect: (patient: Patient) => void };
+type VisitAction = {
+  onSelect: (patient: Patient) => void;
+  onAction?: (patient: Patient) => void;
+  actionLabel?: (patient: Patient) => string | undefined;
+};
 
-function Appointments({ data: { patients }, onSelect }: Props & VisitAction) {
-  const [filter, setFilter] = useState("All visits");
+function Appointments({ data: { patients }, ...actions }: Props & VisitAction) {
+  const [filter, setFilter] = useState("all");
   const [department, setDepartment] = useState("");
   const departments = [...new Set(patients.map(patient => patient.department))].sort();
   // Preserve full arrival order from the server. Display times alone omit the date.
   const arrivals = patients.filter(patient => !department || patient.department === department);
   const tabs = [
-    { label: "All visits", rows: arrivals },
-    { label: "In clinic", rows: arrivals.filter(patient => patient.stage !== "discharged") },
-    { label: "Discharged", rows: arrivals.filter(patient => patient.stage === "discharged") },
+    { id: "all", label: "All", rows: arrivals },
+    { id: "active", label: "Active", rows: arrivals.filter(patient => patient.stage !== "discharged") },
+    { id: "discharged", label: "Discharged", rows: arrivals.filter(patient => patient.stage === "discharged") },
   ];
-  const shown = tabs.find(tab => tab.label === filter)!.rows;
+  const shown = tabs.find(tab => tab.id === filter)!.rows;
 
   return <section className="work-surface visit-board" aria-label="Arrivals">
-    <div className="board-controls">
-      <div className="list-tabs" role="group" aria-label="Filter visits">
-        {tabs.map(({ label, rows }) =>
-          <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>
-            {label}<span>{rows.length}</span>
-          </button>)}
-      </div>
+    <div className="board-controls appointment-controls">
+      <ListTabs label="Filter appointments" choices={tabs} value={filter} onChange={setFilter} />
       <label className="list-select">
         <ListFilter size={17} />
         <select aria-label="Filter by department" value={department} onChange={event => setDepartment(event.target.value)}>
@@ -36,11 +35,11 @@ function Appointments({ data: { patients }, onSelect }: Props & VisitAction) {
         </select>
       </label>
     </div>
-    {shown.length ? <VisitList patients={shown} onSelect={onSelect} /> :
+    {shown.length ? <VisitList patients={shown} {...actions} /> :
       <EmptyState text={patients.length ? "No visits match these filters." : "No registered visits."}
         action={patients.length > 0 && <button className="text-button" onClick={() => {
           setDepartment("");
-          setFilter("All visits");
+          setFilter("all");
         }}>Show all visits</button>} />}
   </section>;
 }
@@ -55,22 +54,28 @@ function matchesQuery(query: string, ...fields: string[]) {
 }
 
 function Directory({ title, placeholder, query, setQuery, count, total, columns, children }: DirectoryProps) {
+  const search = useRef<HTMLInputElement>(null);
+  function clearSearch() {
+    setQuery("");
+    search.current?.focus();
+  }
+
   return <section className="work-surface directory">
-    <header className="surface-heading">
+    <header className="surface-heading directory-controls">
       <div className="row-actions">
         <h2>{title}</h2>
-        <small aria-live="polite">{query.trim() ? `${count} of ${total}` : total}</small>
+        <small aria-live="polite">{query.trim() ? `${count} of ${total}` : total}<span className="sr-only"> results</span></small>
       </div>
-      <label className="directory-search">
+      <div className="directory-search">
         <Search size={17} aria-hidden="true" />
-        <input type="search" aria-label={placeholder} placeholder={placeholder} value={query} onChange={event => setQuery(event.target.value)} />
-      </label>
+        <input ref={search} type="search" aria-label={placeholder} placeholder={placeholder} value={query} onChange={event => setQuery(event.target.value)} />
+        {query && <button className="icon-button" aria-label="Clear search" onClick={clearSearch}><X size={17} /></button>}
+      </div>
     </header>
     {count ? <table aria-label={title}>
       <thead><tr className="directory-labels">{columns.map(column => <th scope="col" key={column}>{column}</th>)}</tr></thead>
       <tbody>{children}</tbody>
-    </table> : <EmptyState text={total ? "No matches found." : "No entries yet."}
-      action={total ? <button className="text-button" onClick={() => setQuery("")}>Clear search</button> : null} />}
+    </table> : <EmptyState text={total ? "No matches found." : "No entries yet."} />}
   </section>;
 }
 
@@ -81,7 +86,7 @@ function Services({ data: { services } }: Props) {
     service.name, service.code, types[service.type], service.department ?? "All departments"));
 
   return <Directory title="Fee schedule" columns={["Service", "Type", "Department", "Unit price"]}
-    placeholder="Find a service or code" query={query} setQuery={setQuery} count={matches.length} total={services.length}>
+    placeholder="Service or code" query={query} setQuery={setQuery} count={matches.length} total={services.length}>
     {matches.map(service => <tr key={service.id}>
       <th scope="row">{service.name}<small>{service.code}</small></th>
       <td>{types[service.type]}</td>
@@ -98,7 +103,7 @@ function Staff({ data: { staff } }: Props) {
     member.displayName, member.role, member.department ?? "Unassigned", member.employeeNumber, statuses[member.status]));
 
   return <Directory title="Staff directory" columns={["Name", "Role", "Department", "Status"]}
-    placeholder="Find a name, role or ID" query={query} setQuery={setQuery} count={matches.length} total={staff.length}>
+    placeholder="Name, role or ID" query={query} setQuery={setQuery} count={matches.length} total={staff.length}>
     {matches.map(member => <tr key={member.id}>
       <th scope="row">{member.displayName}<small>{member.employeeNumber}</small></th>
       <td>{member.role}</td>
@@ -175,11 +180,11 @@ function Settings() {
 
 const sections = { appointments: Appointments, services: Services, analytics: Analytics, users: Staff, departments: Departments, settings: Settings };
 
-export function ReferenceSectionView({ view, data, onSelect }: Props & VisitAction & { view: keyof typeof sections }) {
+export function ReferenceSectionView({ view, data, ...actions }: Props & VisitAction & { view: keyof typeof sections }) {
   const Section = sections[view];
   const { title, detail } = viewCopy[view];
   return <>
     <Masthead title={title} detail={detail} />
-    <Section data={data} onSelect={onSelect} />
+    <Section data={data} {...actions} />
   </>;
 }

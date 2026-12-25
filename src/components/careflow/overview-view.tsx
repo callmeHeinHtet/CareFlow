@@ -3,10 +3,12 @@ import { useState } from "react";
 import { highPriority, orderQueue } from "../../lib/visit-list";
 import type { DemoState, Patient, Role, Stage } from "../../lib/types";
 import { stageLabel, type ViewId } from "./constants";
-import { EmptyState, VisitList } from "./ui";
+import { EmptyState, ListTabs, VisitList } from "./ui";
 
 type Props = {
   onSelect: (patient: Patient) => void;
+  onAction: (patient: Patient) => void;
+  actionLabel: (patient: Patient) => string | undefined;
   data: DemoState;
   role: Role;
   dateLabel: string;
@@ -24,7 +26,7 @@ const worklists = [
 const stages: Stage[] = ["waiting", "triage", "consultation", "pharmacy", "billing"];
 const atStage = (patient: Patient, stage: Stage) => patient.stage === stage || (stage === "waiting" && patient.stage === "registration");
 
-export function OverviewView({ data, onView, onSelect, onRegister, dateLabel, role }: Props) {
+export function OverviewView({ data, onView, onSelect, onAction, actionLabel, onRegister, dateLabel, role }: Props) {
   const [tab, setTab] = useState<"active" | "priority" | "discharged">("active");
   const [stage, setStage] = useState<Stage | "">("");
   const { patients } = data;
@@ -54,12 +56,7 @@ export function OverviewView({ data, onView, onSelect, onRegister, dateLabel, ro
     <div className="overview-grid">
       <section className="work-surface visit-board" aria-label="Visit board">
         <div className="board-controls">
-          <div role="group" aria-label="Visit status" className="list-tabs">
-            {tabs.map(item => <button key={item.id} aria-pressed={tab === item.id} onClick={() => {
-              setTab(item.id);
-              setStage("");
-            }}>{item.label}<span className={item.id === "priority" && urgent.length ? "attention-count" : ""}>{item.rows.length}</span></button>)}
-          </div>
+          <ListTabs choices={tabs} value={tab} onChange={id => { setTab(id); setStage(""); }} label="Visit status" />
           {tab !== "discharged" && <label className="list-select">
             <ListFilter size={17} />
             <select aria-label="Filter by stage" value={stage} onChange={event => setStage(event.target.value as Stage | "")}>
@@ -68,7 +65,7 @@ export function OverviewView({ data, onView, onSelect, onRegister, dateLabel, ro
             </select>
           </label>}
         </div>
-        {shown.length ? <VisitList patients={shown} onSelect={onSelect} /> :
+        {shown.length ? <VisitList patients={shown} onSelect={onSelect} onAction={onAction} actionLabel={actionLabel} /> :
           <EmptyState text={stage ? "No visits at this stage." : tab === "priority" ? "No urgent or critical visits." : tab === "active" ? "No active visits." : "No discharged patients."}
             action={stage && <button className="text-button" onClick={() => setStage("")}>Show all stages</button>} />}
       </section>

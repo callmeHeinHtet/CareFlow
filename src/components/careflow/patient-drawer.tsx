@@ -22,17 +22,18 @@ export function PatientDrawer({ patient, onClose, onEdit, onTriage, onConsult, o
   const showTriage = can(["Nurse", "Doctor"]) && (patient.vitals || patient.triageNotes);
   const showConsult = can(["Nurse", "Doctor", "Pharmacy"]) && (patient.findings || patient.diagnosis || patient.followUp || patient.labs.length);
 
-  return <RecordDialog drawer title={patient.name} subtitle={`${patient.queueNumber} · ${patient.age} years · ${patient.sex} · ${patient.department}`} onClose={onClose}>
+  const subtitle = [patient.queueNumber, patient.medicalRecordNumber, `${patient.age} years`, patient.sex, patient.department].filter(Boolean).join(" · ");
+  return <RecordDialog drawer title={patient.name} subtitle={subtitle} onClose={onClose}>
     <div className="record-body">
-      <div className="record-stage">
+      {patient.noVisits ? <p>No visits recorded.</p> : <div className="record-stage">
         <strong>{stageLabel[patient.stage]}</strong>
         <PriorityBadge priority={patient.priority} />
-        <span>Arrived {patient.arrival}</span>
-      </div>
+        <span>Arrived {patient.arrivedAt?.slice(0, 10)} {patient.arrival} UTC</span>
+      </div>}
       <AllergyAlert patient={patient} />
-      <section className="record-section">
+      {!patient.noVisits && <section className="record-section">
         <h3>Reason for visit</h3><p>{patient.symptoms}</p>
-      </section>
+      </section>}
       {showTriage && <section className="record-section">
         <h3>Triage</h3><Vitals patient={patient} />
         {patient.triageNotes && <p>{patient.triageNotes}</p>}

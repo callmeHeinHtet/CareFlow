@@ -7,9 +7,11 @@
 /* Searchable directories */
 .directory-search {
   display: flex; gap: 9px; align-items: center; width: min(100%, 340px);
-  padding-inline: 12px; border: 1px solid #b7c7db; border-radius: 9px; color: var(--muted);
+  padding-left: 12px; border: 1px solid #b7c7db; border-radius: 9px; color: var(--muted);
 }
 .directory-search input { width: 100%; min-width: 0; min-height: 44px; outline: none; color: var(--ink); }
+.directory-search input::-webkit-search-cancel-button { display: none; }
+.directory-search button { width: 44px; }
 .directory-search input::placeholder { color: var(--muted); }
 .directory-search:focus-within { outline: 2px solid var(--blue); outline-offset: 1px; }
 .directory table { width: 100%; table-layout: fixed; text-align: left; font-variant-numeric: tabular-nums; }
@@ -47,21 +49,33 @@
 .clinic-policies dd { color: var(--muted); max-width: 70ch; line-height: 1.6; }
 
 @media (max-width: 840px) {
-  .visit-report { grid-template-columns: 1fr; }
+  .visit-report { grid-template-columns: 1fr; gap: 12px; }
   .visit-report section:first-child { grid-row: auto; }
-  .visit-report section:first-child li { min-height: 44px; }
+  .visit-report li, .visit-report section:first-child li { min-height: 35px; }
+  .visit-report .surface-heading, .visit-report dl div { padding-block: 10px; }
 }
 @container (max-width: 740px) {
+  .directory .surface-heading { padding: 9px 12px; }
+  .directory-controls { flex-wrap: nowrap; flex-direction: row-reverse; gap: 8px; }
+  .directory-controls small { min-width: 28px; text-align: center; white-space: nowrap; background: var(--canvas); padding: 2px 5px; border-radius: 5px; }
+  .directory-search { flex: 1; min-width: 0; gap: 7px; padding-left: 9px; }
   .directory table, .directory tbody { display: block; }
-  .directory thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .directory tbody tr { display: grid; grid-template-columns: 1fr 40%; gap: 5px 8px; padding: 13px var(--inset); }
+  .directory thead, .directory-controls h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .directory tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(45%); gap: 2px 8px; padding: 9px 12px; line-height: 1.35; }
   .directory tbody :is(th, td) { padding: 0; }
-  .directory tbody td:not(:last-child) { font-size: 14px; color: var(--muted); }
+  .directory tbody th { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 7px; }
+  .directory tbody small { margin: 0; }
+  .directory tbody td:not(:last-child) { font-size: 13px; color: var(--muted); }
   .directory tbody td:nth-child(3) { text-align: right; }
   .directory tbody td:last-child { grid-area: 1/2; }
   .directory-caption { display: inline; }
+  .clinic-policies div { padding: 12px; }
 }
 @container (max-width: 580px) {
-  .directory-search { width: 100%; }
-  .clinic-policies div { grid-template-columns: 1fr; gap: 5px; }
+  .clinic-policies div { grid-template-columns: 1fr; gap: 3px; }
+  .clinic-policies dd { line-height: 1.45; }
+}
+@container (max-width: 400px) {
+  .appointment-controls { grid-template-columns: .94fr 1.06fr; gap: 6px; padding-inline: 8px; }
+  .appointment-controls .list-select select { font-size: clamp(13px, 4.45cqw, 16px); padding-left: 5px; border-right-width: 4px; }
 }

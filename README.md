@@ -4,7 +4,9 @@ CareFlow is a portfolio-grade hospital operations workstation. It demonstrates a
 
 CareFlow uses fictional records only. It is not certified for clinical use and must never receive real patient data.
 
-At sign-in, choose any of the six numbered stops to explore the clinic without a staff account. The model uses Three.js geometry and loads separately from the sign-in form. The same controls work as a directory when WebGL is unavailable. After sign-in, the overview lists active visits by priority and arrival time. Filter by stage or open a patient record directly. Press `/` to search by name, phone, queue number or department from any workspace.
+At sign-in, choose any of the six numbered stops to explore the clinic without a staff account. The model uses Three.js geometry and loads separately from the sign-in form. The same controls work as a directory when WebGL is unavailable. After sign-in, the overview lists active visits by priority and arrival time. Use the action beside a patient to open the next task for your role, or select the name to review the record.
+
+Press `/` in any workspace to search all patient files and visits by name, medical record number, phone, queue number or department. Enter opens a single match or shows all matches in Patients. Patients lists one row per visit and includes files with no visits. Filters and sorting apply to the full result set, displayed 25 records at a time.
 
 ## Local setup
 
