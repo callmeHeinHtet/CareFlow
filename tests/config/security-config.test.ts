@@ -12,6 +12,6 @@ describe("production response security", () => {
 
   it("pins Prisma's optional MySQL driver above the credential-leak advisory", () => {
     const pkg = JSON.parse(readFileSync("package.json", "utf8"));
-    expect(pkg.overrides.mysql2).toBe("3.24.2");
+    expect(pkg.overrides.mysql2).toBe("3.27.0");
   });
 });
